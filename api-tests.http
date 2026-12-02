@@ -1,36 +1,48 @@
-### 1. Register an Attendee
+### 1. Test Unauthenticated Block (Expect 401 Unauthorized)
+GET http://localhost:8080/api/v1/auth/me
+
+### 2. Register an Attendee (Expect 201 Created + JWT)
 # @name registerAttendee
 POST http://localhost:8080/api/v1/auth/register
 Content-Type: application/json
 
 {
   "fullName": "Alice Attendee",
-  "email": "alice@example.com",
-  "password": "Password123!"
+  "email": "alice@gmail.com",
+  "password": "1417"
 }
 
-### 2. Register an Organizer
+### 3. Register Brian as Organizer (Expect 201 Created + JWT)
 # @name registerOrganizer
 POST http://localhost:8080/api/v1/auth/register
 Content-Type: application/json
 
 {
-  "fullName": "Brian Organizer",
-  "email": "brian@example.com",
-  "password": "Password123!",
+  "fullName": "Brian Okemwa",
+  "email": "brian@gmail.com",
+  "password": "1417",
   "role": "ORGANIZER"
 }
 
-### 3. Get Current Profile (Uses Attendee Token Automatically)
-@attendeeToken = {{registerAttendee.response.body.accessToken}}
-GET http://localhost:8080/api/v1/auth/me
-Authorization: Bearer {{attendeeToken}}
+### 4. Login as Brian (Expect 200 OK + Fresh JWT)
+POST http://localhost:8080/api/v1/auth/login
+Content-Type: application/json
 
-### 4. Test RBAC Block (Attendee trying Organizer endpoint -> Expect 403 Forbidden)
+{
+  "email": "brian@gmail.com",
+  "password": "1417"
+}
+
+### 5. Get Brian's Profile (Expect 200 OK)
+@organizerToken = {{registerOrganizer.response.body.accessToken}}
+GET http://localhost:8080/api/v1/auth/me
+Authorization: Bearer {{organizerToken}}
+
+### 6. Test RBAC Block: Attendee hitting Organizer Route (Expect 403 Forbidden)
+@attendeeToken = {{registerAttendee.response.body.accessToken}}
 GET http://localhost:8080/api/v1/auth/organizer-check
 Authorization: Bearer {{attendeeToken}}
 
-### 5. Test RBAC Pass (Organizer hitting Organizer endpoint -> Expect 200 OK)
-@organizerToken = {{registerOrganizer.response.body.accessToken}}
+### 7. Test RBAC Pass: Brian (Organizer) hitting Organizer Route (Expect 200 OK)
 GET http://localhost:8080/api/v1/auth/organizer-check
 Authorization: Bearer {{organizerToken}}

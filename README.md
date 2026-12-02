@@ -155,5 +155,6 @@ Spins up isolated PostgreSQL, Redis, and RabbitMQ containers, applies Flyway mig
 ```bash
 ./mvnw spring-boot:run
 ```
+Open Swagger UI at `http://localhost:8080/swagger-ui/index.html` to explore and interact with the API. Use **Authorize** to provide a JWT for protected endpoints.
+
 Open `api-tests.http` in VS Code (with the **REST Client** extension) to execute the full authentication, RBAC, event publishing, seat-hold race conflict (`409`), and async booking confirmation flow.
-```

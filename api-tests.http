@@ -94,3 +94,158 @@ Authorization: Bearer {{brianToken}}
 
 ### 12. Public Paginated Event Listing (No Token Needed -> Expect 200 OK)
 GET http://localhost:8080/api/v1/events?page=0&size=5
+
+### 13. Organizer Creates 5 VIP Seats in Row A (Expect 201 Created)
+# @name createSeats
+POST http://localhost:8080/api/v1/events/{{eventId}}/seats
+Authorization: Bearer {{brianToken}}
+Content-Type: application/json
+
+{
+  "rowLabel": "A",
+  "startSeatNumber": 1,
+  "endSeatNumber": 5,
+  "seatType": "VIP",
+  "price": 2500.00
+}
+
+### 14. Public Browse Seats for Event (Expect 200 OK - All AVAILABLE)
+GET http://localhost:8080/api/v1/events/{{eventId}}/seats
+
+### 15. Alice Holds Seats 1 & 2 for 10 Minutes (Expect 201 Created)
+# @name holdSeatsAlice
+@seat1Id = {{createSeats.response.body.$[0].id}}
+@seat2Id = {{createSeats.response.body.$[1].id}}
+POST http://localhost:8080/api/v1/bookings/hold
+Authorization: Bearer {{attendeeToken}}
+Idempotency-Key: hold-alice-001
+Content-Type: application/json
+
+{
+  "eventId": {{eventId}},
+  "seatIds": [{{seat1Id}}, {{seat2Id}}]
+}
+
+### 16. Double-Booking Test: Brian Tries to Hold Seat 1 (Expect 409 Conflict!)
+POST http://localhost:8080/api/v1/bookings/hold
+Authorization: Bearer {{brianToken}}
+Idempotency-Key: hold-brian-001
+Content-Type: application/json
+
+{
+  "eventId": {{eventId}},
+  "seatIds": [{{seat1Id}}]
+}
+
+### 17. Alice Completes Checkout & Confirms Booking (Expect 200 OK -> CONFIRMED)
+@bookingId = {{holdSeatsAlice.response.body.bookingId}}
+POST http://localhost:8080/api/v1/bookings/{{bookingId}}/confirm
+Authorization: Bearer {{attendeeToken}}
+
+### 18. View Alice's Booking History (Single Query via @EntityGraph -> Expect 200 OK)
+GET http://localhost:8080/api/v1/bookings/me
+Authorization: Bearer {{attendeeToken}}
+
+### Phase 4A. Login as Brian (Organizer) -> Expect 200 OK
+# @name phase4LoginOrganizer
+POST http://localhost:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "brian@gmail.com",
+  "password": "1417"
+}
+
+### Phase 4B. Login as Alice (Attendee) -> Expect 200 OK
+# @name phase4LoginAttendee
+POST http://localhost:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "alice@gmail.com",
+  "password": "1417"
+}
+
+### Phase 4C. Create a Venue -> Expect 201 Created
+# @name phase4CreateVenue
+@phase4OrgToken = {{phase4LoginOrganizer.response.body.accessToken}}
+POST http://localhost:8080/api/v1/venues
+Authorization: Bearer {{phase4OrgToken}}
+Content-Type: application/json
+
+{
+  "name": "Kasarani Indoor Arena",
+  "address": "Thika Superhighway",
+  "city": "Nairobi",
+  "country": "Kenya",
+  "capacity": 5000
+}
+
+### Phase 4D. Create an Event -> Expect 201 Created
+# @name phase4CreateEvent
+@phase4VenueId = {{phase4CreateVenue.response.body.id}}
+POST http://localhost:8080/api/v1/events
+Authorization: Bearer {{phase4OrgToken}}
+Content-Type: application/json
+
+{
+  "venueId": {{phase4VenueId}},
+  "title": "Nairobi Tech & Afrobeats Festival 2027",
+  "description": "Live engineering summit and concert",
+  "startTime": "2027-03-15T18:00:00Z",
+  "endTime": "2027-03-15T23:00:00Z"
+}
+
+### Phase 4E. Publish the Event -> Expect 200 OK
+@phase4EventId = {{phase4CreateEvent.response.body.id}}
+PATCH http://localhost:8080/api/v1/events/{{phase4EventId}}/publish
+Authorization: Bearer {{phase4OrgToken}}
+
+### Phase 4F. Create 5 VIP Seats in Row A -> Expect 201 Created
+# @name phase4CreateSeats
+POST http://localhost:8080/api/v1/events/{{phase4EventId}}/seats
+Authorization: Bearer {{phase4OrgToken}}
+Content-Type: application/json
+
+{
+  "rowLabel": "A",
+  "startSeatNumber": 1,
+  "endSeatNumber": 5,
+  "seatType": "VIP",
+  "price": 2500.00
+}
+
+### Phase 4G. Alice Holds Seats 1 & 2 for 10 Minutes -> Expect 201 Created
+# @name phase4HoldSeatsAlice
+@phase4AttToken = {{phase4LoginAttendee.response.body.accessToken}}
+@phase4Seat1Id = {{phase4CreateSeats.response.body.$[0].id}}
+@phase4Seat2Id = {{phase4CreateSeats.response.body.$[1].id}}
+POST http://localhost:8080/api/v1/bookings/hold
+Authorization: Bearer {{phase4AttToken}}
+Idempotency-Key: hold-alice-phase4-001
+Content-Type: application/json
+
+{
+  "eventId": {{phase4EventId}},
+  "seatIds": [{{phase4Seat1Id}}, {{phase4Seat2Id}}]
+}
+
+### Phase 4H. Double-Booking Race Test (Brian Tries Seat 1) -> Expect 409 Conflict
+POST http://localhost:8080/api/v1/bookings/hold
+Authorization: Bearer {{phase4OrgToken}}
+Idempotency-Key: hold-brian-phase4-001
+Content-Type: application/json
+
+{
+  "eventId": {{phase4EventId}},
+  "seatIds": [{{phase4Seat1Id}}]
+}
+
+### Phase 4I. Alice Confirms Booking -> Expect 200 OK (CONFIRMED)
+@phase4BookingId = {{phase4HoldSeatsAlice.response.body.bookingId}}
+POST http://localhost:8080/api/v1/bookings/{{phase4BookingId}}/confirm
+Authorization: Bearer {{phase4AttToken}}
+
+### Phase 4J. View Alice's Booking History -> Expect 200 OK
+GET http://localhost:8080/api/v1/bookings/me
+Authorization: Bearer {{phase4AttToken}}

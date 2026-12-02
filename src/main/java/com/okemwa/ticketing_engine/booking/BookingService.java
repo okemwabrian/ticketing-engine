@@ -1,0 +1,184 @@
+package com.okemwa.ticketing_engine.booking;
+
+import com.okemwa.ticketing_engine.booking.dto.BookingResponse;
+import com.okemwa.ticketing_engine.booking.dto.HoldSeatsRequest;
+import com.okemwa.ticketing_engine.common.exception.ResourceNotFoundException;
+import com.okemwa.ticketing_engine.common.exception.SeatConflictException;
+import com.okemwa.ticketing_engine.event.Event;
+import com.okemwa.ticketing_engine.event.EventRepository;
+import com.okemwa.ticketing_engine.event.EventStatus;
+import com.okemwa.ticketing_engine.seat.Seat;
+import com.okemwa.ticketing_engine.seat.SeatRepository;
+import com.okemwa.ticketing_engine.seat.SeatStatus;
+import com.okemwa.ticketing_engine.user.User;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+@Service
+public class BookingService {
+
+    private final BookingRepository bookingRepository;
+    private final EventRepository eventRepository;
+    private final SeatRepository seatRepository;
+    private final SeatLockService seatLockService;
+
+    public BookingService(
+            BookingRepository bookingRepository,
+            EventRepository eventRepository,
+            SeatRepository seatRepository,
+            SeatLockService seatLockService
+    ) {
+        this.bookingRepository = bookingRepository;
+        this.eventRepository = eventRepository;
+        this.seatRepository = seatRepository;
+        this.seatLockService = seatLockService;
+    }
+
+    @Transactional
+    public BookingResponse holdSeats(HoldSeatsRequest request, String idempotencyKey, User currentUser) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new IllegalArgumentException("Idempotency-Key header is required");
+        }
+        String key = idempotencyKey.trim();
+        if (key.length() > 255) {
+            throw new IllegalArgumentException("Idempotency-Key must not exceed 255 characters");
+        }
+
+        Optional<Booking> existing = bookingRepository.findWithDetailsByIdempotencyKey(key);
+        if (existing.isPresent()) {
+            Booking booking = existing.get();
+            if (!booking.getUser().getId().equals(currentUser.getId())) {
+                throw new SeatConflictException("Idempotency-Key has already been used");
+            }
+            return BookingResponse.from(booking);
+        }
+
+        if (request.seatIds().stream().distinct().count() != request.seatIds().size()) {
+            throw new IllegalArgumentException("seatIds must not contain duplicates");
+        }
+        List<Long> sortedSeatIds = request.seatIds().stream().sorted().toList();
+
+        Event event = eventRepository.findById(request.eventId())
+                .orElseThrow(() -> new ResourceNotFoundException("Event not found with id: " + request.eventId()));
+        if (event.getStatus() != EventStatus.PUBLISHED) {
+            throw new IllegalArgumentException("Tickets can only be reserved for PUBLISHED events");
+        }
+
+        seatLockService.acquireLocks(sortedSeatIds, key);
+        releaseLocksAfterRollback(sortedSeatIds, key);
+
+        List<Seat> seats = seatRepository.findByEventIdAndIdIn(event.getId(), sortedSeatIds);
+        if (seats.size() != sortedSeatIds.size()) {
+            throw new ResourceNotFoundException("One or more seats do not belong to event " + event.getId());
+        }
+
+        Instant now = Instant.now();
+        Instant holdExpiry = now.plus(SeatLockService.HOLD_TTL);
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        Booking booking = new Booking();
+        booking.setUser(currentUser);
+        booking.setEvent(event);
+        booking.setStatus(BookingStatus.PENDING);
+        booking.setExpiresAt(holdExpiry);
+        booking.setIdempotencyKey(key);
+
+        for (Seat seat : seats) {
+            boolean activelyHeld = seat.getStatus() == SeatStatus.HELD
+                    && seat.getHeldUntil() != null
+                    && seat.getHeldUntil().isAfter(now);
+            if (seat.getStatus() == SeatStatus.BOOKED || activelyHeld) {
+                throw new SeatConflictException(
+                        "Seat " + seat.getRowLabel() + "-" + seat.getSeatNumber() + " is not available"
+                );
+            }
+
+            seat.setStatus(SeatStatus.HELD);
+            seat.setHeldUntil(holdExpiry);
+            BookingItem item = new BookingItem();
+            item.setSeat(seat);
+            item.setUnitPrice(seat.getPrice());
+            booking.addItem(item);
+            totalAmount = totalAmount.add(seat.getPrice());
+        }
+
+        booking.setTotalAmount(totalAmount);
+        seatRepository.flush();
+        Booking savedBooking = bookingRepository.saveAndFlush(booking);
+        return BookingResponse.from(savedBooking);
+    }
+
+    @Transactional(noRollbackFor = SeatConflictException.class)
+    public BookingResponse confirmBooking(Long bookingId, User currentUser) {
+        Booking booking = bookingRepository.findWithDetailsById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + bookingId));
+        if (!booking.getUser().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("You do not own this booking");
+        }
+        if (booking.getStatus() == BookingStatus.CONFIRMED) {
+            return BookingResponse.from(booking);
+        }
+
+        Instant now = Instant.now();
+        if (booking.getStatus() != BookingStatus.PENDING
+                || booking.getExpiresAt() == null
+                || !booking.getExpiresAt().isAfter(now)) {
+            booking.setStatus(BookingStatus.EXPIRED);
+            throw new SeatConflictException("Booking hold has expired. Please select your seats again.");
+        }
+
+        List<Long> seatIds = booking.getItems().stream()
+                .map(item -> {
+                    Seat seat = item.getSeat();
+                    if (seat.getStatus() != SeatStatus.HELD
+                            || seat.getHeldUntil() == null
+                            || !seat.getHeldUntil().isAfter(now)) {
+                        throw new SeatConflictException("One or more seats are no longer held by this booking");
+                    }
+                    seat.setStatus(SeatStatus.BOOKED);
+                    seat.setHeldUntil(null);
+                    return seat.getId();
+                })
+                .toList();
+
+        booking.setStatus(BookingStatus.CONFIRMED);
+        booking.setExpiresAt(null);
+        seatRepository.flush();
+        Booking confirmed = bookingRepository.saveAndFlush(booking);
+        releaseLocksAfterCommit(seatIds, booking.getIdempotencyKey());
+        return BookingResponse.from(confirmed);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BookingResponse> getMyBookings(User currentUser) {
+        return bookingRepository.findByUserIdOrderByCreatedAtDesc(currentUser.getId()).stream()
+                .map(BookingResponse::from)
+                .toList();
+    }
+
+    private void releaseLocksAfterRollback(List<Long> seatIds, String ownerToken) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    seatLockService.releaseLocks(seatIds, ownerToken);
+                }
+            }
+        });
+    }
+
+    private void releaseLocksAfterCommit(List<Long> seatIds, String ownerToken) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                seatLockService.releaseLocks(seatIds, ownerToken);
+            }
+        });
+    }
+}

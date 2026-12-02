@@ -7,6 +7,7 @@ import com.okemwa.ticketing_engine.common.exception.SeatConflictException;
 import com.okemwa.ticketing_engine.event.Event;
 import com.okemwa.ticketing_engine.event.EventRepository;
 import com.okemwa.ticketing_engine.event.EventStatus;
+import com.okemwa.ticketing_engine.messaging.BookingEventPublisher;
 import com.okemwa.ticketing_engine.seat.Seat;
 import com.okemwa.ticketing_engine.seat.SeatRepository;
 import com.okemwa.ticketing_engine.seat.SeatStatus;
@@ -28,17 +29,20 @@ public class BookingService {
     private final EventRepository eventRepository;
     private final SeatRepository seatRepository;
     private final SeatLockService seatLockService;
+    private final BookingEventPublisher bookingEventPublisher;
 
     public BookingService(
             BookingRepository bookingRepository,
             EventRepository eventRepository,
             SeatRepository seatRepository,
-            SeatLockService seatLockService
+            SeatLockService seatLockService,
+            BookingEventPublisher bookingEventPublisher
     ) {
         this.bookingRepository = bookingRepository;
         this.eventRepository = eventRepository;
         this.seatRepository = seatRepository;
         this.seatLockService = seatLockService;
+        this.bookingEventPublisher = bookingEventPublisher;
     }
 
     @Transactional
@@ -151,7 +155,7 @@ public class BookingService {
         booking.setExpiresAt(null);
         seatRepository.flush();
         Booking confirmed = bookingRepository.saveAndFlush(booking);
-        releaseLocksAfterCommit(seatIds, booking.getIdempotencyKey());
+        releaseLocksAndPublishAfterCommit(confirmed, seatIds, booking.getIdempotencyKey());
         return BookingResponse.from(confirmed);
     }
 
@@ -173,11 +177,12 @@ public class BookingService {
         });
     }
 
-    private void releaseLocksAfterCommit(List<Long> seatIds, String ownerToken) {
+    private void releaseLocksAndPublishAfterCommit(Booking booking, List<Long> seatIds, String ownerToken) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
                 seatLockService.releaseLocks(seatIds, ownerToken);
+                bookingEventPublisher.publishBookingConfirmed(booking);
             }
         });
     }

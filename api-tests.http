@@ -1,0 +1,36 @@
+### 1. Register an Attendee
+# @name registerAttendee
+POST http://localhost:8080/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Alice Attendee",
+  "email": "alice@example.com",
+  "password": "Password123!"
+}
+
+### 2. Register an Organizer
+# @name registerOrganizer
+POST http://localhost:8080/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Brian Organizer",
+  "email": "brian@example.com",
+  "password": "Password123!",
+  "role": "ORGANIZER"
+}
+
+### 3. Get Current Profile (Uses Attendee Token Automatically)
+@attendeeToken = {{registerAttendee.response.body.accessToken}}
+GET http://localhost:8080/api/v1/auth/me
+Authorization: Bearer {{attendeeToken}}
+
+### 4. Test RBAC Block (Attendee trying Organizer endpoint -> Expect 403 Forbidden)
+GET http://localhost:8080/api/v1/auth/organizer-check
+Authorization: Bearer {{attendeeToken}}
+
+### 5. Test RBAC Pass (Organizer hitting Organizer endpoint -> Expect 200 OK)
+@organizerToken = {{registerOrganizer.response.body.accessToken}}
+GET http://localhost:8080/api/v1/auth/organizer-check
+Authorization: Bearer {{organizerToken}}

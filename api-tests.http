@@ -46,3 +46,51 @@ Authorization: Bearer {{attendeeToken}}
 ### 7. Test RBAC Pass: Brian (Organizer) hitting Organizer Route (Expect 200 OK)
 GET http://localhost:8080/api/v1/auth/organizer-check
 Authorization: Bearer {{organizerToken}}
+
+### 8. Login Brian to get Organizer Token
+# @name loginBrian
+POST http://localhost:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "brian@gmail.com",
+  "password": "1417"
+}
+
+### 9. Create a Venue (Organizer only -> Expect 201 Created)
+# @name createVenue
+@brianToken = {{loginBrian.response.body.accessToken}}
+POST http://localhost:8080/api/v1/venues
+Authorization: Bearer {{brianToken}}
+Content-Type: application/json
+
+{
+  "name": "Kasarani Indoor Arena",
+  "address": "Thika Superhighway",
+  "city": "Nairobi",
+  "country": "Kenya",
+  "capacity": 5000
+}
+
+### 10. Create an Event at that Venue (Expect 201 Created)
+# @name createEvent
+@venueId = {{createVenue.response.body.id}}
+POST http://localhost:8080/api/v1/events
+Authorization: Bearer {{brianToken}}
+Content-Type: application/json
+
+{
+  "venueId": {{venueId}},
+  "title": "Nairobi Tech & Afrobeats Festival 2027",
+  "description": "Live engineering summit and concert",
+  "startTime": "2027-03-15T18:00:00Z",
+  "endTime": "2027-03-15T23:00:00Z"
+}
+
+### 11. Publish the Event (Expect 200 OK)
+@eventId = {{createEvent.response.body.id}}
+PATCH http://localhost:8080/api/v1/events/{{eventId}}/publish
+Authorization: Bearer {{brianToken}}
+
+### 12. Public Paginated Event Listing (No Token Needed -> Expect 200 OK)
+GET http://localhost:8080/api/v1/events?page=0&size=5

@@ -18,6 +18,20 @@ services:
       timeout: 3s
       retries: 5
 
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: ticketing-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@eventpulse.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    volumes:
+      - ticketing_pgadmin:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   redis:
     image: redis:7-alpine
     container_name: ticketing-redis
@@ -82,3 +96,4 @@ services:
 
 volumes:
   ticketing_pgdata:
+  ticketing_pgadmin:

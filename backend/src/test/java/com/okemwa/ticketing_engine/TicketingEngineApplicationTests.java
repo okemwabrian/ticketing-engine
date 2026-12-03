@@ -25,9 +25,10 @@ import org.testcontainers.utility.DockerImageName;
 class TicketingEngineApplicationTests {
 
     @Container
-    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:18-alpine")
-            .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withUlimits(
-                    new com.github.dockerjava.api.model.Ulimit[] {
+    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine")
+            .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig()
+                    .withSecurityOpts(java.util.List.of("apparmor:unconfined"))
+                    .withUlimits(new com.github.dockerjava.api.model.Ulimit[] {
                         new com.github.dockerjava.api.model.Ulimit("nofile", 65536L, 65536L)
                     }))
             .withStartupTimeout(java.time.Duration.ofSeconds(120));

@@ -43,12 +43,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class TicketingConcurrencyIntegrationTest {
 
     @Container
-    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:18-alpine")
+    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine")
             .withDatabaseName("ticketing_test")
             .withUsername("test")
             .withPassword("test")
-            .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withUlimits(
-                    new com.github.dockerjava.api.model.Ulimit[] {
+            .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig()
+                    .withSecurityOpts(List.of("apparmor:unconfined"))
+                    .withUlimits(new com.github.dockerjava.api.model.Ulimit[] {
                         new com.github.dockerjava.api.model.Ulimit("nofile", 65536L, 65536L)
                     }))
             .withStartupTimeout(java.time.Duration.ofSeconds(120));

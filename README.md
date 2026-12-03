@@ -1,5 +1,6 @@
 # EventPulse — High-Concurrency Event Ticketing Engine
 
+[![EventPulse CI](https://github.com/okemwabrian/ticketing-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/okemwabrian/ticketing-engine/actions/workflows/ci.yml)
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?style=flat-square&logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?style=flat-square&logo=springboot&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square&logo=postgresql&logoColor=white)

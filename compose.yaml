@@ -46,7 +46,7 @@ services:
 
   app:
     build:
-      context: .
+      context: ./backend
       dockerfile: Dockerfile
     image: ticketing-engine:latest
     container_name: ticketing-engine-api
@@ -68,6 +68,17 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: ticketing-engine-ui:latest
+    container_name: ticketing-engine-ui
+    ports:
+      - "3000:80"
+    depends_on:
+      - app
 
 volumes:
   ticketing_pgdata:

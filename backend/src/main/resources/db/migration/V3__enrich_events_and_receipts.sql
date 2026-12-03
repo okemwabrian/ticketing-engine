@@ -1,0 +1,13 @@
+-- Enrich events with Fienta-style metadata and bookings with receipt/QR fields
+ALTER TABLE events
+    ADD COLUMN IF NOT EXISTS end_date TIMESTAMP,
+    ADD COLUMN IF NOT EXISTS location_type VARCHAR(20) DEFAULT 'VENUE',
+    ADD COLUMN IF NOT EXISTS category VARCHAR(60),
+    ADD COLUMN IF NOT EXISTS event_type VARCHAR(20) DEFAULT 'PUBLIC',
+    ADD COLUMN IF NOT EXISTS banner_url TEXT,
+    ADD COLUMN IF NOT EXISTS theme_color VARCHAR(16) DEFAULT '#1041F0';
+
+ALTER TABLE bookings
+    ADD COLUMN IF NOT EXISTS reference_code VARCHAR(40) UNIQUE,
+    ADD COLUMN IF NOT EXISTS ticket_code VARCHAR(80) UNIQUE,
+    ADD COLUMN IF NOT EXISTS confirmed_at TIMESTAMP;

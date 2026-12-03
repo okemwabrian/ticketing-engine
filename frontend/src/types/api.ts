@@ -1,0 +1,204 @@
+export type UserRole = 'ATTENDEE' | 'ORGANIZER';
+
+export type EventStatus = 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'CANCELLED';
+
+export type LocationType = 'VENUE' | 'ONLINE' | 'HYBRID';
+
+export type EventVisibility = 'PUBLIC' | 'PRIVATE';
+
+export type SeatStatus = 'AVAILABLE' | 'HELD' | 'BOOKED';
+
+export type SeatType = 'VIP' | 'STANDARD' | 'EARLY_BIRD' | 'REGULAR';
+
+export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED';
+
+export interface SpringPage<T> {
+  content: T[];
+  totalPages: number;
+  totalElements: number;
+  number: number;
+  size: number;
+}
+
+export interface ApiErrorResponse {
+  status: number;
+  error: string;
+  message: string;
+  path?: string;
+}
+
+export interface AuthResponse {
+  accessToken?: string;
+  token?: string;
+  tokenType?: string;
+  email?: string;
+  fullName?: string;
+  role?: UserRole;
+}
+
+export interface RegisterRequest {
+  fullName: string;
+  email: string;
+  password: string;
+  role: UserRole;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface UserProfile {
+  id: number | string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+}
+
+export interface Venue {
+  id: number | string;
+  name: string;
+  address: string;
+  city: string;
+  country?: string;
+  capacity: number;
+}
+
+export interface CreateVenueRequest {
+  name: string;
+  address: string;
+  city: string;
+  country: string;
+  capacity: number;
+}
+
+export interface EventItem {
+  id: number | string;
+  venueId?: number | string;
+  venueName?: string;
+  venueCity?: string;
+  venueAddress?: string;
+  venue?: {
+    id: number | string;
+    name: string;
+    city: string;
+    address?: string;
+  };
+  title: string;
+  description: string;
+  startTime?: string;
+  endTime?: string;
+  eventDate?: string;
+  endDate?: string;
+  status: EventStatus;
+  locationType?: LocationType;
+  category?: string;
+  eventType?: EventVisibility;
+  bannerUrl?: string;
+  themeColor?: string;
+}
+
+export interface CreateEventRequest {
+  venueId: number | string;
+  title: string;
+  description: string;
+  startTime: string;
+  endTime: string;
+  eventDate?: string;
+  endDate?: string;
+  locationType?: LocationType;
+  category?: string;
+  eventType?: EventVisibility;
+  bannerUrl?: string;
+  themeColor?: string;
+}
+
+export interface SeatItem {
+  id: number | string;
+  rowLabel?: string;
+  seatNumber: string;
+  seatType?: SeatType | string;
+  section?: string;
+  price: number;
+  status: SeatStatus;
+}
+
+export interface CreateSeatsRequest {
+  rowLabel: string;
+  startSeatNumber: number;
+  endSeatNumber: number;
+  seatType: SeatType;
+  price: number;
+}
+
+export interface BookedSeatItem {
+  seatId?: number | string;
+  id?: number | string;
+  rowLabel?: string;
+  seatNumber: string;
+  seatType?: string;
+  section?: string;
+  price: number;
+}
+
+export interface BookingItem {
+  id: number | string;
+  bookingId: number | string;
+  referenceCode?: string;
+  ticketCode?: string;
+  eventId?: number | string;
+  eventTitle?: string;
+  eventDate?: string;
+  venueName?: string;
+  venueCity?: string;
+  attendeeName?: string;
+  attendeeEmail?: string;
+  status: BookingStatus;
+  totalAmount: number;
+  currency?: string;
+  expiresAt?: string;
+  confirmedAt?: string;
+  seats: BookedSeatItem[];
+}
+
+export interface HoldSeatsRequest {
+  eventId: number | string;
+  seatIds: (number | string)[];
+}
+
+export interface OrganizerCustomerRow {
+  email: string;
+  fullName: string;
+  tickets: number;
+  events: number;
+  totalSpent: number;
+  firstBoughtAt?: string;
+}
+
+export interface OrganizerCustomersSummary {
+  totalCustomers: number;
+  totalTickets: number;
+  totalRevenue: number;
+  perCustomerTickets: number;
+  perCustomerRevenue: number;
+  customers: OrganizerCustomerRow[];
+}
+
+export function normalizePage<T>(data: SpringPage<T> | T[]): SpringPage<T> {
+  if (Array.isArray(data)) {
+    return {
+      content: data,
+      totalPages: 1,
+      totalElements: data.length,
+      number: 0,
+      size: data.length || 10,
+    };
+  }
+  return {
+    content: Array.isArray(data?.content) ? data.content : [],
+    totalPages: typeof data?.totalPages === 'number' ? data.totalPages : 1,
+    totalElements: typeof data?.totalElements === 'number' ? data.totalElements : 0,
+    number: typeof data?.number === 'number' ? data.number : 0,
+    size: typeof data?.size === 'number' ? data.size : 10,
+  };
+}

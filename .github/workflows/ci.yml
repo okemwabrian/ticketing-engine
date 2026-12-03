@@ -25,6 +25,9 @@ jobs:
         run: chmod +x mvnw
 
       - name: Run Unit & Testcontainers Integration Tests
+        env:
+          DB_PASSWORD: test_ci_password
+          JWT_SECRET: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
         run: ./mvnw test -B
 
       - name: Verify Docker Image Build

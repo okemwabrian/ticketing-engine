@@ -59,8 +59,26 @@ public class Event {
     @Column(name = "banner_url", columnDefinition = "TEXT")
     private String bannerUrl;
 
-    @Column(name = "theme_color", length = 16)
+    @Column(name = "poster_url", columnDefinition = "TEXT")
+    private String posterUrl;
+
+    @Column(name = "theme_color", length = 30)
     private String themeColor = "#1041F0";
+
+    @Column(name = "is_flash_sale", nullable = false)
+    private boolean isFlashSale = false;
+
+    @Column(name = "flash_sale_label", length = 80)
+    private String flashSaleLabel;
+
+    @Column(name = "stream_url", columnDefinition = "TEXT")
+    private String streamUrl;
+
+    @Column(name = "stream_platform", length = 40)
+    private String streamPlatform;
+
+    @Column(name = "has_live_stream", nullable = false)
+    private boolean hasLiveStream = false;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -116,8 +134,20 @@ public class Event {
     public void setEventType(String eventType) { this.eventType = eventType; }
     public String getBannerUrl() { return bannerUrl; }
     public void setBannerUrl(String bannerUrl) { this.bannerUrl = bannerUrl; }
+    public String getPosterUrl() { return posterUrl; }
+    public void setPosterUrl(String posterUrl) { this.posterUrl = posterUrl; }
     public String getThemeColor() { return themeColor; }
     public void setThemeColor(String themeColor) { this.themeColor = themeColor; }
+    public boolean isFlashSale() { return isFlashSale; }
+    public void setFlashSale(boolean flashSale) { isFlashSale = flashSale; }
+    public String getFlashSaleLabel() { return flashSaleLabel; }
+    public void setFlashSaleLabel(String flashSaleLabel) { this.flashSaleLabel = flashSaleLabel; }
+    public String getStreamUrl() { return streamUrl; }
+    public void setStreamUrl(String streamUrl) { this.streamUrl = streamUrl; }
+    public String getStreamPlatform() { return streamPlatform; }
+    public void setStreamPlatform(String streamPlatform) { this.streamPlatform = streamPlatform; }
+    public boolean isHasLiveStream() { return hasLiveStream; }
+    public void setHasLiveStream(boolean hasLiveStream) { this.hasLiveStream = hasLiveStream; }
     public EventStatus getStatus() { return status; }
     public void setStatus(EventStatus status) { this.status = status; }
     public Instant getCreatedAt() { return createdAt; }

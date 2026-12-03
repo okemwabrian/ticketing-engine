@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Copy,
   Edit3,
+  Flame,
   Grid3X3,
   Loader2,
   Megaphone,
@@ -14,7 +15,9 @@ import {
   Rocket,
   Search,
   Tag,
+  Upload,
   Users,
+  Video,
   X,
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
@@ -25,20 +28,30 @@ import { bookingService } from '../services/bookingService';
 import { eventService } from '../services/eventService';
 import { seatService } from '../services/seatService';
 import { venueService } from '../services/venueService';
-import type { EventItem, EventVisibility, LocationType, SeatType } from '../types/api';
+import type { EventItem, EventVisibility, LocationType, SeatType, StreamPlatform } from '../types/api';
 
 type StudioTab = 'events' | 'create' | 'seats' | 'customers';
 
 const EVENT_CATEGORIES = [
-  'Conference & Training',
   'Music',
-  'Business & Networking',
+  'Comedy',
   'Festival',
-  'Sports & Fitness',
-  'Theatre & Comedy',
+  'Sports',
+  'Arts & theatre',
+  'Nightlife',
+  'Food & drink',
+  'Wellness',
+  'Conference',
 ];
 
-const THEME_SWATCHES = ['#1041F0', '#0B1536', '#059669', '#7C3AED'];
+const THEME_SWATCHES = [
+  { hex: '#0A0A0A', label: 'Obsidian Black & White' },
+  { hex: '#FFFFFF', label: 'Pure White Editorial' },
+  { hex: '#1041F0', label: 'Cobalt Royal' },
+  { hex: '#0F5132', label: 'Emerald Forest' },
+  { hex: '#7F1D1D', label: 'Crimson Noir' },
+  { hex: '#1E1B4B', label: 'Royal Gold' },
+];
 
 export function OrganizerDashboardPage() {
   const queryClient = useQueryClient();
@@ -61,9 +74,12 @@ export function OrganizerDashboardPage() {
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editVenueId, setEditVenueId] = useState('');
-  const [editLocationType, setEditLocationType] = useState<LocationType>('VENUE');
-  const [editCategory, setEditCategory] = useState('Conference & Training');
-  const [editBannerUrl, setEditBannerUrl] = useState('');
+  const [editLocationType, setEditLocationType] = useState<LocationType>('IN_PERSON');
+  const [editCategory, setEditCategory] = useState('Music');
+  const [editPosterUrl, setEditPosterUrl] = useState('');
+  const [editThemeColor, setEditThemeColor] = useState('#1041F0');
+  const [editStreamPlatform, setEditStreamPlatform] = useState<StreamPlatform>('ZOOM');
+  const [editStreamUrl, setEditStreamUrl] = useState('');
   const [isUpdatingEvent, setIsUpdatingEvent] = useState(false);
 
   // Rich Event Builder
@@ -72,13 +88,18 @@ export function OrganizerDashboardPage() {
   const [eventDescription, setEventDescription] = useState('');
   const [eventStartTime, setEventStartTime] = useState('');
   const [eventEndTime, setEventEndTime] = useState('');
-  const [locationType, setLocationType] = useState<LocationType>('VENUE');
-  const [eventCategory, setEventCategory] = useState('Conference & Training');
+  const [locationType, setLocationType] = useState<LocationType>('IN_PERSON');
+  const [eventCategory, setEventCategory] = useState('Music');
   const [eventType, setEventType] = useState<EventVisibility>('PUBLIC');
-  const [bannerUrl, setBannerUrl] = useState('');
+  const [posterUrl, setPosterUrl] = useState('');
   const [themeColor, setThemeColor] = useState('#1041F0');
+  const [isFlashSale, setIsFlashSale] = useState(false);
+  const [flashSaleLabel, setFlashSaleLabel] = useState('FLASH SALE • 30% OFF');
+  const [streamPlatform, setStreamPlatform] = useState<StreamPlatform>('ZOOM');
+  const [streamUrl, setStreamUrl] = useState('');
   const [isCreatingEvent, setIsCreatingEvent] = useState(false);
   const [publishingEventId, setPublishingEventId] = useState<string | null>(null);
+  const [togglingFlashId, setTogglingFlashId] = useState<string | null>(null);
 
   // Seat Generator + Discounts + Announcements
   const [seatEventId, setSeatEventId] = useState('');
@@ -164,14 +185,30 @@ export function OrganizerDashboardPage() {
     setSearchParams({ tab });
   };
 
+  const handleLocalFileUpload = (e: ChangeEvent<HTMLInputElement>, setter: (val: string) => void) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setter(reader.result);
+        showToast({ variant: 'info', title: 'Poster Loaded', message: `${file.name} attached to event.` });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const openEditModal = (ev: EventItem) => {
     setEditingEvent(ev);
     setEditTitle(ev.title);
     setEditDescription(ev.description || '');
     setEditVenueId(String(ev.venueId ?? ev.venue?.id ?? ''));
-    setEditLocationType(ev.locationType || 'VENUE');
-    setEditCategory(ev.category || 'Conference & Training');
-    setEditBannerUrl(ev.bannerUrl || '');
+    setEditLocationType(ev.locationType || 'IN_PERSON');
+    setEditCategory(ev.category || 'Music');
+    setEditPosterUrl(ev.posterUrl || ev.bannerUrl || '');
+    setEditThemeColor(ev.themeColor || '#1041F0');
+    setEditStreamPlatform((ev.streamPlatform as StreamPlatform) || 'ZOOM');
+    setEditStreamUrl(ev.streamUrl || '');
   };
 
   const handleUpdateEvent = async (e: FormEvent) => {
@@ -185,12 +222,17 @@ export function OrganizerDashboardPage() {
         venueId: editVenueId ? Number(editVenueId) : undefined,
         locationType: editLocationType,
         category: editCategory,
-        bannerUrl: editBannerUrl.trim(),
+        posterUrl: editPosterUrl.trim(),
+        bannerUrl: editPosterUrl.trim(),
+        themeColor: editThemeColor,
+        streamPlatform: editLocationType !== 'IN_PERSON' ? editStreamPlatform : '',
+        streamUrl: editLocationType !== 'IN_PERSON' ? editStreamUrl.trim() : '',
+        hasLiveStream: editLocationType !== 'IN_PERSON' || Boolean(editStreamUrl.trim()),
       });
       showToast({
         variant: 'success',
         title: 'Event Updated',
-        message: `"${editTitle.trim()}" location and details saved.`,
+        message: `"${editTitle.trim()}" saved.`,
       });
       setEditingEvent(null);
       await queryClient.invalidateQueries({ queryKey: ['organizerEvents'] });
@@ -204,6 +246,33 @@ export function OrganizerDashboardPage() {
       });
     } finally {
       setIsUpdatingEvent(false);
+    }
+  };
+
+  const handleToggleFlashSale = async (ev: EventItem) => {
+    setTogglingFlashId(String(ev.id));
+    try {
+      const next = !ev.isFlashSale;
+      await eventService.toggleFlashSale(ev.id, {
+        isFlashSale: next,
+        flashSaleLabel: ev.flashSaleLabel || 'FLASH SALE • LIMITED TIME',
+      });
+      showToast({
+        variant: next ? 'success' : 'info',
+        title: next ? 'Flash Sale Activated' : 'Flash Sale Removed',
+        message: next ? `"${ev.title}" is pinned to the top of discovery.` : `"${ev.title}" returned to standard listing.`,
+      });
+      await queryClient.invalidateQueries({ queryKey: ['organizerEvents'] });
+      await queryClient.invalidateQueries({ queryKey: ['events'] });
+      await queryClient.invalidateQueries({ queryKey: ['flashSaleBanner'] });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Flash Sale Error',
+        message: err instanceof ApiError ? err.message : 'Could not update Flash Sale status.',
+      });
+    } finally {
+      setTogglingFlashId(null);
     }
   };
 
@@ -249,13 +318,20 @@ export function OrganizerDashboardPage() {
         locationType,
         category: eventCategory,
         eventType,
-        bannerUrl: bannerUrl.trim() || undefined,
+        posterUrl: posterUrl.trim() || undefined,
+        bannerUrl: posterUrl.trim() || undefined,
         themeColor,
+        isFlashSale,
+        flashSaleLabel: isFlashSale ? flashSaleLabel.trim() : undefined,
+        streamPlatform: locationType !== 'IN_PERSON' ? streamPlatform : undefined,
+        streamUrl: locationType !== 'IN_PERSON' ? streamUrl.trim() || undefined : undefined,
+        hasLiveStream: locationType !== 'IN_PERSON' || Boolean(streamUrl.trim()),
       });
       showToast({ variant: 'success', title: 'Draft Event Created', message: `"${created.title}" created.` });
       setEventTitle('');
       setEventDescription('');
-      setBannerUrl('');
+      setPosterUrl('');
+      setStreamUrl('');
       setSeatEventId(String(created.id));
       await queryClient.invalidateQueries({ queryKey: ['organizerEvents'] });
       await queryClient.invalidateQueries({ queryKey: ['events'] });
@@ -282,6 +358,7 @@ export function OrganizerDashboardPage() {
       });
       await queryClient.invalidateQueries({ queryKey: ['organizerEvents'] });
       await queryClient.invalidateQueries({ queryKey: ['events'] });
+      await queryClient.invalidateQueries({ queryKey: ['flashSaleBanner'] });
     } catch (err) {
       showToast({
         variant: 'error',
@@ -321,6 +398,8 @@ export function OrganizerDashboardPage() {
         message: `Added ${totalCreated} ${seatType} seats across ${totalRows} row(s).`,
       });
       await queryClient.invalidateQueries({ queryKey: ['seats', resolvedSeatEventId] });
+      await queryClient.invalidateQueries({ queryKey: ['seatSummary', resolvedSeatEventId] });
+      await queryClient.invalidateQueries({ queryKey: ['organizerEvents'] });
     } catch (err) {
       showToast({
         variant: 'error',
@@ -411,7 +490,7 @@ export function OrganizerDashboardPage() {
         <div>
           <span className="font-mono text-xs font-semibold text-[#1041F0]">ORGANIZER STUDIO</span>
           <h1 className="mt-0.5 text-2xl font-bold text-[#0F172A] sm:text-3xl">
-            Events, Seats, Discounts &amp; Announcements
+            Events, Flash Sales, Posters &amp; Live Streams
           </h1>
         </div>
 
@@ -426,7 +505,7 @@ export function OrganizerDashboardPage() {
           </button>
           <button type="button" onClick={() => switchTab('seats')} className={tabClass('seats')}>
             <Grid3X3 className="h-4 w-4" strokeWidth={1.75} />
-            Manage Seats &amp; Promos
+            Seats, Promos &amp; Alerts
           </button>
           <button type="button" onClick={() => switchTab('customers')} className={tabClass('customers')}>
             <Users className="h-4 w-4" strokeWidth={1.75} />
@@ -440,7 +519,7 @@ export function OrganizerDashboardPage() {
         <div className="rounded-3xl bg-[#0B1536] p-8 text-white shadow-md">
           <h2 className="text-2xl font-bold">Welcome, thanks for signing up!</h2>
           <p className="mt-2 max-w-xl text-sm text-slate-300">
-            Start by creating your first event, configuring your seat inventory, and publishing live tickets in minutes.
+            Create your first event with a custom poster, theme swatch, Zoom/Meet stream, and tiered seat inventory.
           </p>
           <button
             type="button"
@@ -453,7 +532,7 @@ export function OrganizerDashboardPage() {
         </div>
       ) : null}
 
-      {/* Tab 1: Events & Quick Actions */}
+      {/* Tab 1: Events & One-Click Flash Sale Toggle */}
       {activeTab === 'events' && events.length > 0 ? (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {events.map((ev) => (
@@ -461,17 +540,25 @@ export function OrganizerDashboardPage() {
               key={ev.id}
               className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xs transition-all hover:shadow-md"
             >
-              <div className="relative h-32 bg-[#0B1536]">
+              <div className="relative h-36 bg-[#0B1536]">
                 <img
-                  src={resolveEventBannerUrl(ev.bannerUrl, ev.category)}
+                  src={resolveEventBannerUrl(ev.posterUrl || ev.bannerUrl, ev.category)}
                   alt={ev.title}
-                  className="h-full w-full object-cover opacity-75"
+                  className="h-full w-full object-cover opacity-80"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0B1536] via-transparent to-transparent" />
-                <div className="absolute top-3 right-3 left-3 flex items-center justify-between">
-                  <span className="rounded-full bg-white/90 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#0B1536]">
-                    #{ev.id} • {ev.locationType || 'VENUE'}
-                  </span>
+                <div className="absolute top-3 right-3 left-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded-full bg-white/90 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#0B1536]">
+                      #{ev.id} • {ev.locationType || 'IN_PERSON'}
+                    </span>
+                    {ev.isFlashSale ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-950">
+                        <Flame className="h-3 w-3" strokeWidth={2} />
+                        FLASH SALE
+                      </span>
+                    ) : null}
+                  </div>
                   <span
                     className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold ${
                       ev.status === 'PUBLISHED' ? 'bg-[#10B981] text-white' : 'bg-amber-400 text-amber-950'
@@ -491,13 +578,10 @@ export function OrganizerDashboardPage() {
                   </p>
                 </div>
 
-                {/* Live Remaining Seat Inventory Bar */}
                 {(ev.totalSeats ?? 0) > 0 ? (
                   <div className="space-y-1.5 rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] p-3">
                     <div className="flex items-center justify-between font-mono text-[11px]">
-                      <span className="font-semibold text-[#10B981]">
-                        {ev.availableSeats ?? 0} available
-                      </span>
+                      <span className="font-semibold text-[#10B981]">{ev.availableSeats ?? 0} available</span>
                       <span className="text-[#475569]">
                         {ev.bookedSeats ?? 0} booked / {ev.totalSeats} total
                       </span>
@@ -537,11 +621,25 @@ export function OrganizerDashboardPage() {
 
                   <button
                     type="button"
+                    disabled={togglingFlashId === String(ev.id)}
+                    onClick={() => void handleToggleFlashSale(ev)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      ev.isFlashSale
+                        ? 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                        : 'border-[#E2E8F0] bg-white text-[#475569] hover:border-amber-300 hover:text-amber-800'
+                    }`}
+                  >
+                    <Flame className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    {ev.isFlashSale ? 'Flash Sale ON' : 'Flash Sale Priority'}
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => openEditModal(ev)}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F6F8FC]"
                   >
                     <Edit3 className="h-3.5 w-3.5 text-[#1041F0]" strokeWidth={1.75} />
-                    Edit / Location
+                    Edit
                   </button>
 
                   <button
@@ -578,7 +676,7 @@ export function OrganizerDashboardPage() {
           <div className="border-b border-[#E2E8F0] pb-4">
             <h2 className="text-lg font-bold text-[#0F172A]">Create New Event</h2>
             <p className="mt-1 text-xs text-[#475569]">
-              Configure schedule, location mode, Pexels cover photo, and category.
+              Upload an event flier, choose a custom Black &amp; White or brand theme, and configure Zoom / Google Meet streams.
             </p>
           </div>
 
@@ -629,25 +727,66 @@ export function OrganizerDashboardPage() {
               </div>
             </div>
 
+            {/* Location Mode + Stream Config */}
             <div>
               <span className="mb-1.5 block text-xs font-semibold text-[#0F172A]">Location Mode</span>
               <div className="grid grid-cols-3 gap-2">
-                {(['VENUE', 'ONLINE', 'HYBRID'] as LocationType[]).map((mode) => (
+                {[
+                  { id: 'IN_PERSON' as LocationType, label: 'In-Person Venue' },
+                  { id: 'ONLINE' as LocationType, label: 'Online Event' },
+                  { id: 'HYBRID' as LocationType, label: 'Hybrid + Stream' },
+                ].map((mode) => (
                   <button
-                    key={mode}
+                    key={mode.id}
                     type="button"
-                    onClick={() => setLocationType(mode)}
-                    className={`rounded-xl border py-2 font-mono text-xs font-semibold transition-colors ${
-                      locationType === mode
+                    onClick={() => setLocationType(mode.id)}
+                    className={`rounded-xl border py-2 text-xs font-semibold transition-colors ${
+                      locationType === mode.id
                         ? 'border-[#1041F0] bg-[#1041F0]/10 text-[#1041F0]'
                         : 'border-[#E2E8F0] bg-[#F6F8FC] text-[#475569]'
                     }`}
                   >
-                    {mode}
+                    {mode.label}
                   </button>
                 ))}
               </div>
             </div>
+
+            {locationType !== 'IN_PERSON' ? (
+              <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#1041F0]/25 bg-blue-50/40 p-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Stream Platform</label>
+                  <select
+                    value={streamPlatform}
+                    onChange={(e) => setStreamPlatform(e.target.value as StreamPlatform)}
+                    className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-[#1041F0]"
+                  >
+                    <option value="ZOOM">Zoom</option>
+                    <option value="GOOGLE_MEET">Google Meet</option>
+                    <option value="YOUTUBE_LIVE">YouTube Live</option>
+                    <option value="CUSTOM">Custom Link</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
+                    Meeting / Stream URL (shown only to ticket holders)
+                  </label>
+                  <div className="relative">
+                    <Video
+                      className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
+                      strokeWidth={1.75}
+                    />
+                    <input
+                      type="url"
+                      value={streamUrl}
+                      onChange={(e) => setStreamUrl(e.target.value)}
+                      placeholder="https://zoom.us/j/... or https://meet.google.com/..."
+                      className="w-full rounded-xl border border-[#E2E8F0] bg-white py-2 pr-3 pl-9 text-xs outline-none focus:border-[#1041F0]"
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : null}
 
             <div>
               <div className="mb-1.5 flex items-center justify-between">
@@ -679,16 +818,29 @@ export function OrganizerDashboardPage() {
               </select>
             </div>
 
-            <div>
-              <span className="mb-1.5 block text-xs font-semibold text-[#0F172A]">Cover Photo Preset (Pexels)</span>
+            {/* Event Poster / Flier Uploader + Pexels Gallery */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#0F172A]">Event Poster / Flier</span>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F6F8FC] px-2.5 py-1 text-xs font-semibold text-[#1041F0] hover:bg-blue-50">
+                  <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  Upload Local Flier
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleLocalFileUpload(e, setPosterUrl)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {PEXELS_PRESETS.map((preset) => (
                   <button
                     key={preset.label}
                     type="button"
-                    onClick={() => setBannerUrl(preset.url)}
+                    onClick={() => setPosterUrl(preset.url)}
                     className={`rounded-full border px-3 py-1 text-xs font-medium ${
-                      bannerUrl === preset.url
+                      posterUrl === preset.url
                         ? 'border-[#1041F0] bg-[#1041F0] text-white'
                         : 'border-[#E2E8F0] bg-[#F6F8FC] text-[#475569]'
                     }`}
@@ -698,11 +850,11 @@ export function OrganizerDashboardPage() {
                 ))}
               </div>
               <input
-                type="url"
-                value={bannerUrl}
-                onChange={(e) => setBannerUrl(e.target.value)}
-                placeholder="Or paste custom Pexels image URL (optional)"
-                className="mt-2 w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3.5 py-2 text-xs text-[#0F172A] outline-none focus:border-[#1041F0] focus:bg-white"
+                type="text"
+                value={posterUrl}
+                onChange={(e) => setPosterUrl(e.target.value)}
+                placeholder="Paste poster/flier URL or upload local image above"
+                className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3.5 py-2 text-xs text-[#0F172A] outline-none focus:border-[#1041F0] focus:bg-white"
               />
             </div>
 
@@ -726,7 +878,28 @@ export function OrganizerDashboardPage() {
               </div>
             </div>
 
+            {/* Theme Color Swatches + Flash Sale Toggle */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <span className="mb-1.5 block text-xs font-semibold text-[#0F172A]">
+                  Event Page Theme Color
+                </span>
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  {THEME_SWATCHES.map((swatch) => (
+                    <button
+                      key={swatch.hex}
+                      type="button"
+                      title={swatch.label}
+                      onClick={() => setThemeColor(swatch.hex)}
+                      style={{ backgroundColor: swatch.hex }}
+                      className={`h-8 w-8 rounded-full border border-slate-300 transition-transform ${
+                        themeColor === swatch.hex ? 'scale-110 ring-2 ring-[#1041F0] ring-offset-2' : 'opacity-85'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <span className="mb-1.5 block text-xs font-semibold text-[#0F172A]">Visibility</span>
                 <div className="grid grid-cols-2 gap-2">
@@ -746,24 +919,28 @@ export function OrganizerDashboardPage() {
                   ))}
                 </div>
               </div>
+            </div>
 
-              <div>
-                <span className="mb-1.5 block text-xs font-semibold text-[#0F172A]">Theme Color</span>
-                <div className="flex items-center gap-3 pt-1">
-                  {THEME_SWATCHES.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      onClick={() => setThemeColor(hex)}
-                      aria-label={`Select color ${hex}`}
-                      style={{ backgroundColor: hex }}
-                      className={`h-8 w-8 rounded-full transition-transform ${
-                        themeColor === hex ? 'scale-110 ring-2 ring-[#1041F0] ring-offset-2' : 'opacity-80'
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+              <label className="flex cursor-pointer items-center gap-2.5 text-xs font-bold text-amber-950">
+                <input
+                  type="checkbox"
+                  checked={isFlashSale}
+                  onChange={(e) => setIsFlashSale(e.target.checked)}
+                  className="accent-amber-500"
+                />
+                <Flame className="h-4 w-4 text-amber-600" strokeWidth={2} />
+                Pin to Priority Flash Sale Banner &amp; Top of Storefront
+              </label>
+              {isFlashSale ? (
+                <input
+                  type="text"
+                  value={flashSaleLabel}
+                  onChange={(e) => setFlashSaleLabel(e.target.value)}
+                  placeholder="FLASH SALE • 30% OFF"
+                  className="mt-2.5 w-full rounded-xl border border-amber-300 bg-white px-3 py-2 font-mono text-xs outline-none focus:border-[#1041F0]"
+                />
+              ) : null}
             </div>
           </div>
 
@@ -813,7 +990,6 @@ export function OrganizerDashboardPage() {
             </div>
           </div>
 
-          {/* Tier Breakdown Pills */}
           {seatSummary && seatSummary.tiers.length > 0 ? (
             <div className="flex flex-wrap gap-2">
               {seatSummary.tiers.map((tier) => (
@@ -1010,14 +1186,14 @@ export function OrganizerDashboardPage() {
                   required
                   value={annTitle}
                   onChange={(e) => setAnnTitle(e.target.value)}
-                  placeholder="Title (e.g. VIP Gate Opens Early)"
+                  placeholder="Title (e.g. VVIP Gate Opens Early)"
                   className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs outline-none focus:border-[#1041F0]"
                 />
                 <input
                   type="text"
                   value={annTarget}
                   onChange={(e) => setAnnTarget(e.target.value.toUpperCase())}
-                  placeholder="Target (ALL, VIP, STANDARD, or Seat #)"
+                  placeholder="ALL, VVIP, VIP, STANDARD, EARLY_BIRD, AT_GATE"
                   className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 font-mono text-xs uppercase outline-none focus:border-[#1041F0]"
                 />
                 <textarea
@@ -1152,12 +1328,12 @@ export function OrganizerDashboardPage() {
         </div>
       ) : null}
 
-      {/* Edit Event & Change Location Modal */}
+      {/* Edit Event, Poster, Theme & Stream Modal */}
       {editingEvent ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1536]/55 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#0B1536]/55 p-4 backdrop-blur-xs">
+          <div className="my-auto w-full max-w-lg rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#0F172A]">Edit Event &amp; Location (#{editingEvent.id})</h3>
+              <h3 className="text-base font-bold text-[#0F172A]">Edit Event (#{editingEvent.id})</h3>
               <button
                 type="button"
                 onClick={() => setEditingEvent(null)}
@@ -1177,20 +1353,6 @@ export function OrganizerDashboardPage() {
                   className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3.5 py-2 text-sm outline-none focus:border-[#1041F0]"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Venue / Location</label>
-                <select
-                  value={editVenueId}
-                  onChange={(e) => setEditVenueId(e.target.value)}
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3.5 py-2 text-sm outline-none focus:border-[#1041F0]"
-                >
-                  {venues.map((v) => (
-                    <option key={v.id} value={String(v.id)}>
-                      {v.name} ({v.city})
-                    </option>
-                  ))}
-                </select>
-              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Location Mode</label>
@@ -1199,9 +1361,9 @@ export function OrganizerDashboardPage() {
                     onChange={(e) => setEditLocationType(e.target.value as LocationType)}
                     className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 font-mono text-xs outline-none focus:border-[#1041F0]"
                   >
-                    <option value="VENUE">VENUE</option>
-                    <option value="ONLINE">ONLINE</option>
-                    <option value="HYBRID">HYBRID</option>
+                    <option value="IN_PERSON">In-Person</option>
+                    <option value="ONLINE">Online</option>
+                    <option value="HYBRID">Hybrid</option>
                   </select>
                 </div>
                 <div>
@@ -1220,14 +1382,77 @@ export function OrganizerDashboardPage() {
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Cover Image URL</label>
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Venue</label>
+                <select
+                  value={editVenueId}
+                  onChange={(e) => setEditVenueId(e.target.value)}
+                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3.5 py-2 text-sm outline-none focus:border-[#1041F0]"
+                >
+                  {venues.map((v) => (
+                    <option key={v.id} value={String(v.id)}>
+                      {v.name} ({v.city})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {editLocationType !== 'IN_PERSON' ? (
+                <div className="grid grid-cols-3 gap-2">
+                  <select
+                    value={editStreamPlatform}
+                    onChange={(e) => setEditStreamPlatform(e.target.value as StreamPlatform)}
+                    className="rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-2.5 py-2 text-xs font-semibold outline-none"
+                  >
+                    <option value="ZOOM">Zoom</option>
+                    <option value="GOOGLE_MEET">Google Meet</option>
+                    <option value="YOUTUBE_LIVE">YouTube Live</option>
+                    <option value="CUSTOM">Custom</option>
+                  </select>
+                  <input
+                    type="url"
+                    value={editStreamUrl}
+                    onChange={(e) => setEditStreamUrl(e.target.value)}
+                    placeholder="Meeting / Stream URL"
+                    className="col-span-2 rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs outline-none focus:border-[#1041F0]"
+                  />
+                </div>
+              ) : null}
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-semibold text-[#0F172A]">Poster / Flier URL</label>
+                  <label className="cursor-pointer text-[11px] font-semibold text-[#1041F0] hover:underline">
+                    Upload file
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleLocalFileUpload(e, setEditPosterUrl)}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
                 <input
-                  type="url"
-                  value={editBannerUrl}
-                  onChange={(e) => setEditBannerUrl(e.target.value)}
+                  type="text"
+                  value={editPosterUrl}
+                  onChange={(e) => setEditPosterUrl(e.target.value)}
                   placeholder="https://images.pexels.com/..."
                   className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3.5 py-2 text-xs outline-none focus:border-[#1041F0]"
                 />
+              </div>
+              <div>
+                <span className="mb-1 block text-xs font-semibold text-[#0F172A]">Theme Color</span>
+                <div className="flex flex-wrap gap-2">
+                  {THEME_SWATCHES.map((sw) => (
+                    <button
+                      key={sw.hex}
+                      type="button"
+                      title={sw.label}
+                      onClick={() => setEditThemeColor(sw.hex)}
+                      style={{ backgroundColor: sw.hex }}
+                      className={`h-7 w-7 rounded-full border border-slate-300 ${
+                        editThemeColor === sw.hex ? 'scale-110 ring-2 ring-[#1041F0] ring-offset-2' : 'opacity-80'
+                      }`}
+                    />
+                  ))}
+                </div>
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Description</label>

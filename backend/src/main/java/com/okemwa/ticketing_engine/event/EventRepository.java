@@ -13,7 +13,10 @@ public interface EventRepository extends JpaRepository<Event, Long> {
     Optional<Event> findWithDetailsById(Long id);
 
     @EntityGraph(attributePaths = {"venue", "organizer"})
-    Page<Event> findByStatusOrderByStartTimeAsc(EventStatus status, Pageable pageable);
+    Page<Event> findByStatusOrderByIsFlashSaleDescStartTimeAsc(EventStatus status, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"venue", "organizer"})
+    List<Event> findByStatusOrderByIsFlashSaleDescStartTimeAsc(EventStatus status);
 
     @EntityGraph(attributePaths = {"venue", "organizer"})
     List<Event> findByOrganizerIdOrderByCreatedAtDesc(Long organizerId);

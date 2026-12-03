@@ -7,14 +7,28 @@ import {
   type CreateEventRequest,
   type DiscountItem,
   type EventItem,
+  type EventSearchParams,
   type SpringPage,
   type UpdateEventRequest,
 } from '../types/api';
 
 export const eventService = {
-  async getEvents(page = 0, size = 9): Promise<SpringPage<EventItem>> {
+  async getEvents(paramsOrPage: EventSearchParams | number = 0, size = 9): Promise<SpringPage<EventItem>> {
+    const params: EventSearchParams =
+      typeof paramsOrPage === 'number' ? { page: paramsOrPage, size } : paramsOrPage;
     const { data } = await apiClient.get<SpringPage<EventItem> | EventItem[]>('/events', {
-      params: { page, size },
+      params: {
+        page: params.page ?? 0,
+        size: params.size ?? 9,
+        ...(params.q ? { q: params.q } : {}),
+        ...(params.category && params.category !== 'All' && params.category !== 'All categories'
+          ? { category: params.category }
+          : {}),
+        ...(params.timeFilter && params.timeFilter !== 'ALL' ? { timeFilter: params.timeFilter } : {}),
+        ...(params.priceFilter && params.priceFilter !== 'ANY' ? { priceFilter: params.priceFilter } : {}),
+        ...(params.hasLiveStream ? { hasLiveStream: true } : {}),
+        ...(params.flashSaleOnly ? { flashSaleOnly: true } : {}),
+      },
     });
     return normalizePage(data);
   },
@@ -44,6 +58,14 @@ export const eventService = {
 
   async updateEvent(id: number | string, payload: UpdateEventRequest): Promise<EventItem> {
     const { data } = await apiClient.put<EventItem>(`/events/${id}`, payload);
+    return data;
+  },
+
+  async toggleFlashSale(
+    id: number | string,
+    payload: { isFlashSale: boolean; flashSaleLabel?: string },
+  ): Promise<EventItem> {
+    const { data } = await apiClient.patch<EventItem>(`/events/${id}/flash-sale`, payload);
     return data;
   },
 

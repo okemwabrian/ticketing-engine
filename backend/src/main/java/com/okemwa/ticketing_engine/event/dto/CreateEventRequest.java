@@ -16,5 +16,11 @@ public record CreateEventRequest(
         String category,
         String eventType,
         String bannerUrl,
-        String themeColor
+        String posterUrl,
+        String themeColor,
+        Boolean isFlashSale,
+        String flashSaleLabel,
+        String streamUrl,
+        String streamPlatform,
+        Boolean hasLiveStream
 ) {}

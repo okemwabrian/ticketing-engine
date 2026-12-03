@@ -2,7 +2,9 @@ export type UserRole = 'ATTENDEE' | 'ORGANIZER';
 
 export type EventStatus = 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'CANCELLED';
 
-export type LocationType = 'VENUE' | 'ONLINE' | 'HYBRID';
+export type LocationType = 'VENUE' | 'IN_PERSON' | 'ONLINE' | 'HYBRID';
+
+export type StreamPlatform = 'ZOOM' | 'GOOGLE_MEET' | 'YOUTUBE_LIVE' | 'CUSTOM';
 
 export type EventVisibility = 'PUBLIC' | 'PRIVATE';
 
@@ -95,11 +97,30 @@ export interface EventItem {
   category?: string;
   eventType?: EventVisibility;
   bannerUrl?: string;
+  posterUrl?: string;
   themeColor?: string;
+  isFlashSale?: boolean;
+  flashSaleLabel?: string;
+  streamUrl?: string;
+  streamPlatform?: StreamPlatform | string;
+  hasLiveStream?: boolean;
+  minPrice?: number;
+  maxPrice?: number;
   totalSeats?: number;
   availableSeats?: number;
   heldSeats?: number;
   bookedSeats?: number;
+}
+
+export interface EventSearchParams {
+  q?: string;
+  category?: string;
+  timeFilter?: string;
+  priceFilter?: string;
+  hasLiveStream?: boolean;
+  flashSaleOnly?: boolean;
+  page?: number;
+  size?: number;
 }
 
 export interface TierSummary {
@@ -133,11 +154,30 @@ export interface CreateEventRequest {
   category?: string;
   eventType?: EventVisibility;
   bannerUrl?: string;
+  posterUrl?: string;
   themeColor?: string;
+  isFlashSale?: boolean;
+  flashSaleLabel?: string;
+  streamUrl?: string;
+  streamPlatform?: StreamPlatform | string;
+  hasLiveStream?: boolean;
+  minPrice?: number;
+  maxPrice?: number;
   totalSeats?: number;
   availableSeats?: number;
   heldSeats?: number;
   bookedSeats?: number;
+}
+
+export interface EventSearchParams {
+  q?: string;
+  category?: string;
+  timeFilter?: string;
+  priceFilter?: string;
+  hasLiveStream?: boolean;
+  flashSaleOnly?: boolean;
+  page?: number;
+  size?: number;
 }
 
 export interface TierSummary {
@@ -171,11 +211,30 @@ export interface UpdateEventRequest {
   category?: string;
   eventType?: EventVisibility;
   bannerUrl?: string;
+  posterUrl?: string;
   themeColor?: string;
+  isFlashSale?: boolean;
+  flashSaleLabel?: string;
+  streamUrl?: string;
+  streamPlatform?: StreamPlatform | string;
+  hasLiveStream?: boolean;
+  minPrice?: number;
+  maxPrice?: number;
   totalSeats?: number;
   availableSeats?: number;
   heldSeats?: number;
   bookedSeats?: number;
+}
+
+export interface EventSearchParams {
+  q?: string;
+  category?: string;
+  timeFilter?: string;
+  priceFilter?: string;
+  hasLiveStream?: boolean;
+  flashSaleOnly?: boolean;
+  page?: number;
+  size?: number;
 }
 
 export interface TierSummary {

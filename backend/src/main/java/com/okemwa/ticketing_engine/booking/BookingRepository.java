@@ -50,4 +50,6 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             ORDER BY b.confirmedAt ASC, b.createdAt ASC
             """)
     List<Booking> findConfirmedByOrganizerId(@Param("organizerId") Long organizerId);
+
+    boolean existsByUserIdAndEventIdAndStatus(Long userId, Long eventId, BookingStatus status);
 }

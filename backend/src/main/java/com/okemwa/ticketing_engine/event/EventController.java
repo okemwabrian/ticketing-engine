@@ -2,6 +2,7 @@ package com.okemwa.ticketing_engine.event;
 
 import com.okemwa.ticketing_engine.event.dto.CreateEventRequest;
 import com.okemwa.ticketing_engine.event.dto.EventResponse;
+import com.okemwa.ticketing_engine.event.dto.FlashSaleRequest;
 import com.okemwa.ticketing_engine.event.dto.UpdateEventRequest;
 import com.okemwa.ticketing_engine.user.User;
 import jakarta.validation.Valid;
@@ -50,6 +51,16 @@ public class EventController {
         return ResponseEntity.ok(eventService.updateEvent(eventId, request, currentUser));
     }
 
+    @PatchMapping("/{eventId}/flash-sale")
+    @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN')")
+    public ResponseEntity<EventResponse> toggleFlashSale(
+            @PathVariable Long eventId,
+            @RequestBody FlashSaleRequest request,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        return ResponseEntity.ok(eventService.toggleFlashSale(eventId, request, currentUser));
+    }
+
     @PatchMapping("/{eventId}/publish")
     @PutMapping("/{eventId}/publish")
     @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN')")
@@ -67,15 +78,26 @@ public class EventController {
     }
 
     @GetMapping("/{eventId}")
-    public ResponseEntity<EventResponse> getEventById(@PathVariable Long eventId) {
-        return ResponseEntity.ok(eventService.getEventById(eventId));
+    public ResponseEntity<EventResponse> getEventById(
+            @PathVariable Long eventId,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        return ResponseEntity.ok(eventService.getEventById(eventId, currentUser));
     }
 
-    @GetMapping
+    @GetMapping({"", "/search"})
     public ResponseEntity<Page<EventResponse>> getPublishedEvents(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String timeFilter,
+            @RequestParam(required = false) String priceFilter,
+            @RequestParam(required = false) Boolean hasLiveStream,
+            @RequestParam(required = false) Boolean flashSaleOnly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return ResponseEntity.ok(eventService.getPublishedEvents(page, size));
+        return ResponseEntity.ok(
+                eventService.getPublishedEvents(q, category, timeFilter, priceFilter, hasLiveStream, flashSaleOnly, page, size)
+        );
     }
 }

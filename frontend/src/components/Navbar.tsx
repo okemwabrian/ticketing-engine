@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowRight,
   Calendar,
   CalendarPlus,
   ChevronDown,
   ChevronRight,
   ExternalLink,
+  Flame,
   Grid3X3,
   HelpCircle,
   KeyRound,
@@ -14,6 +16,7 @@ import {
   LogOut,
   Menu,
   Rocket,
+  Search,
   Settings,
   Ticket,
   User,
@@ -32,6 +35,15 @@ export function Navbar() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [headerSearch, setHeaderSearch] = useState('');
+
+  // Fetch active flash sale event for the top announcement ticker
+  const { data: flashSalePage } = useQuery({
+    queryKey: ['flashSaleBanner'],
+    queryFn: () => eventService.getEvents({ flashSaleOnly: true, page: 0, size: 1 }),
+  });
+
+  const flashEvent = flashSalePage?.content?.[0];
 
   const { data: publicEventsMeta } = useQuery({
     queryKey: ['events', 0, 1],
@@ -63,8 +75,14 @@ export function Navbar() {
     navigate('/login');
   };
 
+  const handleHeaderSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const q = headerSearch.trim();
+    navigate(q ? `/?q=${encodeURIComponent(q)}` : '/');
+  };
+
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+    `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors whitespace-nowrap ${
       isActive ? 'bg-white/15 text-white' : 'text-blue-100 hover:bg-white/10 hover:text-white'
     }`;
 
@@ -73,16 +91,36 @@ export function Navbar() {
 
   return (
     <>
+      {/* Top Dark Flash Sale Ticker */}
+      {flashEvent ? (
+        <div className="no-print bg-[#070B14] px-4 py-2 text-center text-xs text-white">
+          <Link
+            to={`/events/${flashEvent.id}`}
+            className="inline-flex items-center justify-center gap-2 font-medium hover:text-amber-300"
+          >
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-950">
+              <Flame className="h-3 w-3" strokeWidth={2} />
+              FLASH SALE
+            </span>
+            <span>
+              {flashEvent.flashSaleLabel ? `${flashEvent.flashSaleLabel} • ` : ''}
+              <strong>{flashEvent.title}</strong> — Grab tickets before prices rise
+            </span>
+            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </Link>
+        </div>
+      ) : null}
+
       <header className="no-print sticky top-0 z-40 bg-[#1041F0] text-white shadow-sm">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-6">
-            <Link to="/" className="flex items-center gap-3">
+          <div className="flex items-center gap-5">
+            <Link to="/" className="shrink-0">
               <EventPulseLogo variant="light" size="md" />
             </Link>
 
-            <nav className="hidden items-center gap-1 md:flex">
+            <nav className="hidden items-center gap-1 lg:flex">
               <NavLink to="/" end className={navLinkClass}>
-                Discover Events
+                Discover
               </NavLink>
               {isAuthenticated ? (
                 <NavLink to="/bookings" className={navLinkClass}>
@@ -91,14 +129,31 @@ export function Navbar() {
               ) : null}
               {user?.role === 'ORGANIZER' ? (
                 <NavLink to="/organizer" className={navLinkClass}>
-                  Organizer Studio
+                  Studio
                 </NavLink>
               ) : null}
               <NavLink to="/help" className={navLinkClass}>
-                Help &amp; FAQ
+                Help
               </NavLink>
             </nav>
           </div>
+
+          {/* Centered Pill Search Input */}
+          <form onSubmit={handleHeaderSearch} className="hidden max-w-md flex-1 md:block">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-blue-200"
+                strokeWidth={1.75}
+              />
+              <input
+                type="text"
+                value={headerSearch}
+                onChange={(e) => setHeaderSearch(e.target.value)}
+                placeholder="Search events, venues, cities, categories..."
+                className="w-full rounded-full border border-white/20 bg-white/15 py-1.5 pr-4 pl-10 text-xs text-white placeholder-blue-200 outline-none transition-colors focus:border-white/50 focus:bg-white focus:text-[#0F172A] focus:placeholder-[#94A3B8]"
+              />
+            </div>
+          </form>
 
           <div className="flex items-center gap-2.5">
             {isAuthenticated && user ? (
@@ -249,7 +304,7 @@ export function Navbar() {
                   >
                     <span className="flex items-center gap-3">
                       <Grid3X3 className="h-4 w-4 text-blue-200" strokeWidth={1.75} />
-                      Seat Map Generator
+                      Seat Map, Promos &amp; Alerts
                     </span>
                   </Link>
 
@@ -301,9 +356,6 @@ export function Navbar() {
                           <span>Payouts</span>
                           <span className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[9px]">Coming Soon</span>
                         </div>
-                        <div className="rounded-lg px-2.5 py-2 opacity-75">Users &amp; Roles</div>
-                        <div className="rounded-lg px-2.5 py-2 opacity-75">Emails &amp; Receipts</div>
-                        <div className="rounded-lg px-2.5 py-2 opacity-75">Integrations</div>
                       </div>
                     ) : null}
                   </div>

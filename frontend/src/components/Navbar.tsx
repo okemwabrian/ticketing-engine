@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
+  Building2,
   Calendar,
   CalendarPlus,
   ChevronDown,
@@ -130,6 +131,10 @@ export function Navbar() {
               {user?.role === 'ORGANIZER' ? (
                 <NavLink to="/organizer" className={navLinkClass}>
                   Studio
+                </NavLink>
+              ) : isAuthenticated ? (
+                <NavLink to="/become-organizer" className={navLinkClass}>
+                  Become an Organizer
                 </NavLink>
               ) : null}
               <NavLink to="/help" className={navLinkClass}>
@@ -265,6 +270,20 @@ export function Navbar() {
                     Help &amp; FAQ
                   </span>
                 </Link>
+
+                {isAuthenticated && user?.role !== 'ORGANIZER' ? (
+                  <Link
+                    to="/become-organizer"
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex items-center justify-between rounded-xl bg-white/15 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20"
+                  >
+                    <span className="flex items-center gap-3">
+                      <Building2 className="h-4 w-4 text-amber-300" strokeWidth={1.75} />
+                      Become an Organizer
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 text-amber-300" strokeWidth={2} />
+                  </Link>
+                ) : null}
               </div>
 
               {user?.role === 'ORGANIZER' ? (
@@ -341,6 +360,13 @@ export function Navbar() {
 
                     {settingsOpen ? (
                       <div className="mt-1 ml-6 space-y-1 border-l border-white/20 pl-3 text-xs text-blue-100">
+                        <Link
+                          to="/become-organizer"
+                          onClick={() => setDrawerOpen(false)}
+                          className="block rounded-lg px-2.5 py-2 hover:bg-white/10 hover:text-white"
+                        >
+                          Edit Organizer Profile
+                        </Link>
                         <Link
                           to="/organizer"
                           onClick={() => setDrawerOpen(false)}

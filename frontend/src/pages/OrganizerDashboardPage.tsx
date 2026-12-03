@@ -10,10 +10,13 @@ import {
   Flame,
   Grid3X3,
   Loader2,
+  MapPin,
   Megaphone,
   Plus,
   Rocket,
   Search,
+  ShieldCheck,
+  Smartphone,
   Tag,
   Upload,
   Users,
@@ -26,6 +29,7 @@ import { formatCurrency, formatEventDate, formatTimeRange } from '../lib/formatt
 import { PEXELS_PRESETS, resolveEventBannerUrl } from '../lib/pexelsPresets';
 import { bookingService } from '../services/bookingService';
 import { eventService } from '../services/eventService';
+import { organizerService } from '../services/organizerService';
 import { seatService } from '../services/seatService';
 import { venueService } from '../services/venueService';
 import type { EventItem, EventVisibility, LocationType, SeatType, StreamPlatform } from '../types/api';
@@ -166,6 +170,11 @@ export function OrganizerDashboardPage() {
     queryKey: ['organizerCustomers'],
     queryFn: () => bookingService.getOrganizerCustomers(),
     enabled: activeTab === 'customers',
+  });
+
+  const { data: organizerProfile, isLoading: isLoadingProfile } = useQuery({
+    queryKey: ['myOrganizerProfile'],
+    queryFn: () => organizerService.getMyProfile(),
   });
 
   const seatCounts = useMemo(() => {
@@ -513,6 +522,75 @@ export function OrganizerDashboardPage() {
           </button>
         </div>
       </div>
+
+      {/* Organizer Profile Header / Onboarding Banner */}
+      {!isLoadingProfile && organizerProfile ? (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs sm:p-5">
+          <div className="flex items-center gap-4">
+            {organizerProfile.logoUrl ? (
+              <img
+                src={organizerProfile.logoUrl}
+                alt={organizerProfile.organizationName}
+                className="h-14 w-14 rounded-xl border border-[#E2E8F0] object-cover"
+              />
+            ) : (
+              <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-blue-50 text-[#1041F0]">
+                <Building2 className="h-6 w-6" strokeWidth={1.75} />
+              </div>
+            )}
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-bold text-[#0F172A]">{organizerProfile.organizationName}</h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700">
+                  <ShieldCheck className="h-3 w-3" strokeWidth={2} />
+                  Verified Organizer
+                </span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                  {organizerProfile.sellerType}
+                </span>
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[#64748B]">
+                {organizerProfile.location ? (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    {organizerProfile.location}, {organizerProfile.country}
+                  </span>
+                ) : null}
+                {organizerProfile.mpesaPayoutType && organizerProfile.mpesaPayoutNumber ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#0F172A]">
+                    <Smartphone className="h-3.5 w-3.5 text-emerald-600" strokeWidth={1.75} />
+                    M-Pesa {organizerProfile.mpesaPayoutType}: {organizerProfile.mpesaPayoutNumber}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          <Link
+            to="/become-organizer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-slate-100"
+          >
+            <Edit3 className="h-3.5 w-3.5 text-[#1041F0]" strokeWidth={1.75} />
+            Edit Profile
+          </Link>
+        </div>
+      ) : !isLoadingProfile && organizerProfile === null ? (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 sm:p-5">
+          <div>
+            <p className="text-sm font-bold text-[#0F172A]">Complete your Organizer Profile &amp; M-Pesa Payouts</p>
+            <p className="mt-0.5 text-xs text-[#475569]">
+              Add your organization logo, public bio, and M-Pesa payout details so attendees see your verified brand on events and receipts.
+            </p>
+          </div>
+          <Link
+            to="/become-organizer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1041F0] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0B32C4]"
+          >
+            <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+            Complete Profile
+          </Link>
+        </div>
+      ) : null}
 
       {/* Empty-State Welcome Banner */}
       {!isLoadingEvents && events.length === 0 && activeTab === 'events' ? (

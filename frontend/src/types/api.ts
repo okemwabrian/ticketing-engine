@@ -363,6 +363,51 @@ export interface OrganizerCustomersSummary {
   customers: OrganizerCustomerRow[];
 }
 
+export type SellerType = 'INDIVIDUAL' | 'BUSINESS';
+
+export type MpesaPayoutType = 'PHONE' | 'TILL' | 'PAYBILL';
+
+export interface OrganizerProfileRequest {
+  sellerType: SellerType;
+  organizationName: string;
+  logoUrl?: string;
+  shortBio?: string;
+  location: string;
+  country: string;
+  mpesaPayoutType: MpesaPayoutType;
+  mpesaPayoutNumber?: string;
+  agreementSigned: boolean;
+  agreementSignedName: string;
+}
+
+export interface OrganizerProfile {
+  id: number | string;
+  userId: number | string;
+  sellerType: SellerType;
+  organizationName: string;
+  logoUrl?: string;
+  shortBio?: string;
+  location: string;
+  country: string;
+  mpesaPayoutType?: MpesaPayoutType;
+  mpesaPayoutNumber?: string;
+  agreementSigned: boolean;
+  agreementSignedName?: string;
+  agreementSignedAt?: string;
+  role: UserRole;
+  token?: string;
+}
+
+export interface PublicOrganizerProfile {
+  organizationName: string;
+  sellerType: SellerType;
+  logoUrl?: string;
+  shortBio?: string;
+  location: string;
+  country: string;
+  verified: boolean;
+}
+
 export function normalizePage<T>(data: SpringPage<T> | T[]): SpringPage<T> {
   if (Array.isArray(data)) {
     return {

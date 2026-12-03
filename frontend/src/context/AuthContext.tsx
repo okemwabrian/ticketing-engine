@@ -12,6 +12,7 @@ interface AuthContextValue {
   register: (payload: RegisterRequest) => Promise<UserProfile>;
   logout: () => void;
   refreshProfile: () => Promise<UserProfile | null>;
+  upgradeSession: (newToken: string) => Promise<UserProfile | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -90,6 +91,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return profile;
   }, []);
 
+  const upgradeSession = useCallback(async (newToken: string): Promise<UserProfile | null> => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
+    setToken(newToken);
+    return refreshProfile();
+  }, [refreshProfile]);
+
   return (
     <AuthContext.Provider
       value={{
@@ -101,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         register,
         logout,
         refreshProfile,
+        upgradeSession,
       }}
     >
       {children}

@@ -5,6 +5,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { SnackbarContainer } from './components/SnackbarContainer';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import { BecomeOrganizerPage } from './pages/BecomeOrganizerPage';
 import { EventDetailPage } from './pages/EventDetailPage';
 import { EventsPage } from './pages/EventsPage';
 import { HelpCenterPage } from './pages/HelpCenterPage';
@@ -42,6 +43,14 @@ export function App() {
                   element={
                     <ProtectedRoute requiredRole="ORGANIZER">
                       <OrganizerDashboardPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/become-organizer"
+                  element={
+                    <ProtectedRoute>
+                      <BecomeOrganizerPage />
                     </ProtectedRoute>
                   }
                 />

@@ -4,6 +4,8 @@ import com.okemwa.ticketing_engine.event.dto.CreateEventRequest;
 import com.okemwa.ticketing_engine.event.dto.EventResponse;
 import com.okemwa.ticketing_engine.event.dto.FlashSaleRequest;
 import com.okemwa.ticketing_engine.event.dto.UpdateEventRequest;
+import com.okemwa.ticketing_engine.organizer.OrganizerProfileService;
+import com.okemwa.ticketing_engine.organizer.dto.PublicOrganizerResponse;
 import com.okemwa.ticketing_engine.user.User;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -27,9 +29,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class EventController {
 
     private final EventService eventService;
+    private final OrganizerProfileService organizerProfileService;
 
-    public EventController(EventService eventService) {
+    public EventController(EventService eventService, OrganizerProfileService organizerProfileService) {
         this.eventService = eventService;
+        this.organizerProfileService = organizerProfileService;
     }
 
     @PostMapping
@@ -75,6 +79,11 @@ public class EventController {
     @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN')")
     public ResponseEntity<List<EventResponse>> getOrganizerEvents(@AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(eventService.getOrganizerEvents(currentUser));
+    }
+
+    @GetMapping("/{eventId}/organizer")
+    public ResponseEntity<PublicOrganizerResponse> getEventOrganizer(@PathVariable Long eventId) {
+        return ResponseEntity.ok(organizerProfileService.getPublicOrganizerForEvent(eventId));
     }
 
     @GetMapping("/{eventId}")

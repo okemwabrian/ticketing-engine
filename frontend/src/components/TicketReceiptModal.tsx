@@ -1,19 +1,30 @@
 import { useRef } from 'react';
-import { Calendar, CheckCircle2, Download, MapPin, Printer, ShieldCheck, Tag, Ticket, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Building2, Calendar, CheckCircle2, Download, MapPin, Printer, ShieldCheck, Tag, Ticket, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { formatCurrency, formatEventDate } from '../lib/formatters';
-import type { BookingItem } from '../types/api';
+import { organizerService } from '../services/organizerService';
+import type { BookingItem, PublicOrganizerProfile } from '../types/api';
 import { EventPulseLogo } from './EventPulseLogo';
 import { TicketBarcode } from './TicketBarcode';
 import { Tilt3DCard } from './Tilt3DCard';
 
 interface TicketReceiptModalProps {
   booking: BookingItem;
+  organizer?: PublicOrganizerProfile | null;
   onClose: () => void;
 }
 
-export function TicketReceiptModal({ booking, onClose }: TicketReceiptModalProps) {
+export function TicketReceiptModal({ booking, organizer, onClose }: TicketReceiptModalProps) {
   const qrContainerRef = useRef<HTMLDivElement>(null);
+
+  const { data: fetchedOrganizer } = useQuery({
+    queryKey: ['eventOrganizer', booking.eventId],
+    queryFn: () => organizerService.getEventOrganizer(booking.eventId!),
+    enabled: !organizer && Boolean(booking.eventId),
+  });
+
+  const activeOrganizer = organizer ?? fetchedOrganizer;
 
   const ticketCode = booking.ticketCode || `EVT-QR-${booking.bookingId}`;
   const referenceCode = booking.referenceCode || `EP-2026-${String(booking.bookingId).padStart(5, '0')}`;
@@ -117,6 +128,25 @@ export function TicketReceiptModal({ booking, onClose }: TicketReceiptModalProps
               <h2 className="mt-2 text-xl font-bold text-[#0F172A]">
                 {booking.eventTitle || `Event #${booking.eventId ?? '—'}`}
               </h2>
+              {activeOrganizer ? (
+                <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-xs">
+                  {activeOrganizer.logoUrl ? (
+                    <img
+                      src={activeOrganizer.logoUrl}
+                      alt={activeOrganizer.organizationName}
+                      className="h-5 w-5 rounded object-cover"
+                    />
+                  ) : (
+                    <Building2 className="h-4 w-4 text-[#1041F0]" strokeWidth={1.75} />
+                  )}
+                  <span className="font-semibold text-[#0F172A]">
+                    Hosted by {activeOrganizer.organizationName}
+                  </span>
+                  {activeOrganizer.verified ? (
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" strokeWidth={2} />
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
             <div className="grid grid-cols-1 gap-2.5 text-xs text-[#475569] sm:grid-cols-2">

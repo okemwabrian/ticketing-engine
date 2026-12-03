@@ -12,6 +12,7 @@ import {
   MapPin,
   Radio,
   RefreshCw,
+  ShieldCheck,
   Ticket,
   Video,
   X,
@@ -29,6 +30,7 @@ import { formatCurrency, formatTimeRange } from '../lib/formatters';
 import { resolveEventBannerUrl } from '../lib/pexelsPresets';
 import { bookingService } from '../services/bookingService';
 import { eventService } from '../services/eventService';
+import { organizerService } from '../services/organizerService';
 import { seatService } from '../services/seatService';
 import type { BookingItem, SeatItem } from '../types/api';
 
@@ -108,6 +110,12 @@ export function EventDetailPage() {
     queryFn: () => seatService.getSeatSummary(id!),
     enabled: Boolean(id),
     refetchInterval: autoPoll ? 4000 : false,
+  });
+
+  const { data: eventOrganizer } = useQuery({
+    queryKey: ['eventOrganizer', id],
+    queryFn: () => organizerService.getEventOrganizer(id!),
+    enabled: Boolean(id),
   });
 
   useEffect(() => {
@@ -426,6 +434,40 @@ export function EventDetailPage() {
                   </span>
                 </div>
               </div>
+
+              {eventOrganizer ? (
+                <div
+                  className={`mt-2 inline-flex items-center gap-2.5 rounded-xl border px-3 py-2 text-xs ${
+                    theme.isLight
+                      ? 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A]'
+                      : 'border-white/20 bg-white/10 text-white backdrop-blur-xs'
+                  }`}
+                >
+                  {eventOrganizer.logoUrl ? (
+                    <img
+                      src={eventOrganizer.logoUrl}
+                      alt={eventOrganizer.organizationName}
+                      className="h-7 w-7 rounded-lg border border-white/20 object-cover"
+                    />
+                  ) : null}
+                  <div>
+                    <p className="flex items-center gap-1.5 font-semibold">
+                      <span>Hosted by {eventOrganizer.organizationName}</span>
+                      {eventOrganizer.verified ? (
+                        <ShieldCheck
+                          className={`h-3.5 w-3.5 ${theme.isLight ? 'text-emerald-600' : 'text-emerald-300'}`}
+                          strokeWidth={2}
+                        />
+                      ) : null}
+                    </p>
+                    {eventOrganizer.location ? (
+                      <p className={`text-[11px] ${theme.isLight ? 'text-[#64748B]' : 'text-white/75'}`}>
+                        {eventOrganizer.location}, {eventOrganizer.country}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
             </div>
 
             {/* Floating Event Poster / Flier Card with Click-to-Zoom */}
@@ -675,7 +717,7 @@ export function EventDetailPage() {
       ) : null}
 
       {receiptBooking ? (
-        <TicketReceiptModal booking={receiptBooking} onClose={() => setReceiptBooking(null)} />
+        <TicketReceiptModal booking={receiptBooking} organizer={eventOrganizer} onClose={() => setReceiptBooking(null)} />
       ) : null}
     </div>
   );

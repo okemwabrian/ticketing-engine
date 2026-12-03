@@ -2,6 +2,7 @@ package com.okemwa.ticketing_engine.event;
 
 import com.okemwa.ticketing_engine.event.dto.CreateEventRequest;
 import com.okemwa.ticketing_engine.event.dto.EventResponse;
+import com.okemwa.ticketing_engine.event.dto.UpdateEventRequest;
 import com.okemwa.ticketing_engine.user.User;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -37,6 +38,16 @@ public class EventController {
             @AuthenticationPrincipal User currentUser
     ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(eventService.createEvent(request, currentUser));
+    }
+
+    @PutMapping("/{eventId}")
+    @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN')")
+    public ResponseEntity<EventResponse> updateEvent(
+            @PathVariable Long eventId,
+            @Valid @RequestBody UpdateEventRequest request,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        return ResponseEntity.ok(eventService.updateEvent(eventId, request, currentUser));
     }
 
     @PatchMapping("/{eventId}/publish")

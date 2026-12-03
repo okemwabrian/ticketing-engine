@@ -1,7 +1,9 @@
 services:
   postgres:
-    image: postgres:18-alpine
-    command: ["postgres", "-c", "io_method=sync"]
+    image: postgres:17-alpine
+    user: "70:70"
+    security_opt:
+      - apparmor:unconfined
     container_name: ticketing-postgres
     env_file:
       - .env
@@ -12,7 +14,7 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - ticketing_pgdata:/var/lib/postgresql
+      - ticketing_pgdata:/var/lib/postgresql/data
     ulimits:
       nofile:
         soft: 65536

@@ -2,6 +2,7 @@ package com.okemwa.ticketing_engine.seat;
 
 import com.okemwa.ticketing_engine.seat.dto.CreateSeatsRequest;
 import com.okemwa.ticketing_engine.seat.dto.SeatResponse;
+import com.okemwa.ticketing_engine.seat.dto.SeatSummaryResponse;
 import com.okemwa.ticketing_engine.user.User;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -17,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/events/{eventId}/seats")
+@RequestMapping("/api/v1/events/{eventId}")
 public class SeatController {
 
     private final SeatService seatService;
@@ -26,7 +27,7 @@ public class SeatController {
         this.seatService = seatService;
     }
 
-    @PostMapping
+    @PostMapping("/seats")
     @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN')")
     public ResponseEntity<List<SeatResponse>> createSeats(
             @PathVariable Long eventId,
@@ -37,8 +38,13 @@ public class SeatController {
                 .body(seatService.createSeatsForEvent(eventId, request, currentUser));
     }
 
-    @GetMapping
+    @GetMapping("/seats")
     public ResponseEntity<List<SeatResponse>> getEventSeats(@PathVariable Long eventId) {
         return ResponseEntity.ok(seatService.getSeatsForEvent(eventId));
+    }
+
+    @GetMapping("/seat-summary")
+    public ResponseEntity<SeatSummaryResponse> getSeatSummary(@PathVariable Long eventId) {
+        return ResponseEntity.ok(seatService.getSeatSummary(eventId));
     }
 }

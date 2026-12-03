@@ -34,6 +34,14 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("referenceCode") String referenceCode
     );
 
+    @EntityGraph(attributePaths = {"event", "event.venue", "user", "items", "items.seat"})
+    @Query("""
+            SELECT b FROM Booking b
+            WHERE UPPER(b.referenceCode) = UPPER(:referenceCode)
+              AND b.status = com.okemwa.ticketing_engine.booking.BookingStatus.CONFIRMED
+            """)
+    Optional<Booking> findConfirmedByReferenceCode(@Param("referenceCode") String referenceCode);
+
     @EntityGraph(attributePaths = {"event", "user", "items"})
     @Query("""
             SELECT b FROM Booking b

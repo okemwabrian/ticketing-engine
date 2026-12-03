@@ -25,7 +25,12 @@ import org.testcontainers.utility.DockerImageName;
 class TicketingEngineApplicationTests {
 
     @Container
-    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:18-alpine");
+    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:18-alpine")
+            .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withUlimits(
+                    new com.github.dockerjava.api.model.Ulimit[] {
+                        new com.github.dockerjava.api.model.Ulimit("nofile", 65536L, 65536L)
+                    }))
+            .withStartupTimeout(java.time.Duration.ofSeconds(120));
 
     @Container
     static final GenericContainer<?> redis = new GenericContainer<>(DockerImageName.parse("redis:7-alpine"))

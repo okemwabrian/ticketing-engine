@@ -46,7 +46,12 @@ class TicketingConcurrencyIntegrationTest {
     static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:18-alpine")
             .withDatabaseName("ticketing_test")
             .withUsername("test")
-            .withPassword("test");
+            .withPassword("test")
+            .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withUlimits(
+                    new com.github.dockerjava.api.model.Ulimit[] {
+                        new com.github.dockerjava.api.model.Ulimit("nofile", 65536L, 65536L)
+                    }))
+            .withStartupTimeout(java.time.Duration.ofSeconds(120));
 
     @Container
     static final GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine")

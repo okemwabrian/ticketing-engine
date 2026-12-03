@@ -59,7 +59,7 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
                         ).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/venues/**", "/api/v1/events/**", "/api/v1/bookings/recover").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/venues/**", "/api/v1/events/**", "/api/v1/bookings/recover", "/api/v1/bookings/verify/**").permitAll()
                         .anyRequest().authenticated()
             )
             .authenticationProvider(authenticationProvider())

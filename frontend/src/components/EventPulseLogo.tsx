@@ -6,8 +6,8 @@ interface EventPulseLogoProps {
 export function EventPulseLogo({ variant = 'light', size = 'md' }: EventPulseLogoProps) {
   const iconSize = size === 'sm' ? 'h-7 w-7' : size === 'lg' ? 'h-10 w-10' : 'h-8 w-8';
   const textSize = size === 'sm' ? 'text-lg' : size === 'lg' ? 'text-2xl' : 'text-xl';
-
   const wordmarkColor = variant === 'light' ? 'text-white' : 'text-[#0B1536]';
+  const accentColor = variant === 'light' ? 'text-blue-200' : 'text-[#1041F0]';
 
   return (
     <span className="inline-flex items-center gap-2.5 select-none">
@@ -19,9 +19,9 @@ export function EventPulseLogo({ variant = 'light', size = 'md' }: EventPulseLog
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id={`ep-grad-${variant}`} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={variant === 'light' ? '#FFFFFF' : '#1041F0'} stopOpacity={variant === 'light' ? '0.24' : '1'} />
-            <stop offset="100%" stopColor={variant === 'light' ? '#0B1536' : '#0B1536'} stopOpacity={variant === 'light' ? '0.45' : '1'} />
+          <linearGradient id={`ep-badge-${variant}`} x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#1041F0" />
+            <stop offset="100%" stopColor="#0B1536" />
           </linearGradient>
         </defs>
         <rect
@@ -29,29 +29,27 @@ export function EventPulseLogo({ variant = 'light', size = 'md' }: EventPulseLog
           y="1"
           width="38"
           height="38"
-          rx="11"
-          fill={`url(#ep-grad-${variant})`}
-          stroke={variant === 'light' ? 'rgba(255,255,255,0.4)' : '#1041F0'}
+          rx="10"
+          fill={`url(#ep-badge-${variant})`}
+          stroke={variant === 'light' ? 'rgba(255,255,255,0.45)' : '#1041F0'}
           strokeWidth="1.5"
         />
-        {/* Ticket stub silhouette with side notches */}
         <path
-          d="M10 13.5C10 12.1193 11.1193 11 12.5 11H27.5C28.8807 11 30 12.1193 30 13.5V16.8C28.7 16.8 27.6 17.9 27.6 19.25C27.6 20.6 28.7 21.7 30 21.7V26.5C30 27.8807 28.8807 29 27.5 29H12.5C11.1193 29 10 27.8807 10 26.5V21.7C11.3 21.7 12.4 20.6 12.4 19.25C12.4 17.9 11.3 16.8 10 16.8V13.5Z"
+          d="M9.5 13.5C9.5 12.1193 10.6193 11 12 11H28C29.3807 11 30.5 12.1193 30.5 13.5V17.1C29.15 17.1 28.05 18.2 28.05 19.55C28.05 20.9 29.15 22 30.5 22V26.5C30.5 27.8807 29.3807 29 28 29H12C10.6193 29 9.5 27.8807 9.5 26.5V22C10.85 22 11.95 20.9 11.95 19.55C11.95 18.2 10.85 17.1 9.5 17.1V13.5Z"
           stroke="white"
           strokeWidth="1.75"
           strokeLinejoin="round"
         />
-        {/* Internal pulse wave */}
         <path
-          d="M13.5 20H16.5L18.4 15.8L21.3 24.2L23.5 18.6L25 20H26.8"
-          stroke={variant === 'light' ? '#FFFFFF' : '#93C5FD'}
+          d="M13 20H16.2L18.1 15.2L21.2 24.4L23.5 18.2L25 20H27"
+          stroke="#60A5FA"
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
       </svg>
-      <span className={`font-bold tracking-tight lowercase ${textSize} ${wordmarkColor}`}>
-        eventpulse
+      <span className={`font-bold tracking-tight ${textSize} ${wordmarkColor}`}>
+        Event<span className={accentColor}>Pulse</span>
       </span>
     </span>
   );

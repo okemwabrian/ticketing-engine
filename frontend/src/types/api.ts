@@ -8,7 +8,7 @@ export type EventVisibility = 'PUBLIC' | 'PRIVATE';
 
 export type SeatStatus = 'AVAILABLE' | 'HELD' | 'BOOKED';
 
-export type SeatType = 'VIP' | 'STANDARD' | 'EARLY_BIRD' | 'REGULAR';
+export type SeatType = 'VVIP' | 'VIP' | 'STANDARD' | 'EARLY_BIRD' | 'AT_GATE' | 'REGULAR';
 
 export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED';
 
@@ -96,6 +96,29 @@ export interface EventItem {
   eventType?: EventVisibility;
   bannerUrl?: string;
   themeColor?: string;
+  totalSeats?: number;
+  availableSeats?: number;
+  heldSeats?: number;
+  bookedSeats?: number;
+}
+
+export interface TierSummary {
+  section: string;
+  total: number;
+  available: number;
+  held: number;
+  booked: number;
+  minPrice: number;
+  maxPrice: number;
+}
+
+export interface SeatSummaryResponse {
+  eventId: number | string;
+  totalSeats: number;
+  availableSeats: number;
+  heldSeats: number;
+  bookedSeats: number;
+  tiers: TierSummary[];
 }
 
 export interface CreateEventRequest {
@@ -111,6 +134,99 @@ export interface CreateEventRequest {
   eventType?: EventVisibility;
   bannerUrl?: string;
   themeColor?: string;
+  totalSeats?: number;
+  availableSeats?: number;
+  heldSeats?: number;
+  bookedSeats?: number;
+}
+
+export interface TierSummary {
+  section: string;
+  total: number;
+  available: number;
+  held: number;
+  booked: number;
+  minPrice: number;
+  maxPrice: number;
+}
+
+export interface SeatSummaryResponse {
+  eventId: number | string;
+  totalSeats: number;
+  availableSeats: number;
+  heldSeats: number;
+  bookedSeats: number;
+  tiers: TierSummary[];
+}
+
+export interface UpdateEventRequest {
+  title?: string;
+  description?: string;
+  venueId?: number | string;
+  locationType?: LocationType;
+  startTime?: string;
+  endTime?: string;
+  eventDate?: string;
+  endDate?: string;
+  category?: string;
+  eventType?: EventVisibility;
+  bannerUrl?: string;
+  themeColor?: string;
+  totalSeats?: number;
+  availableSeats?: number;
+  heldSeats?: number;
+  bookedSeats?: number;
+}
+
+export interface TierSummary {
+  section: string;
+  total: number;
+  available: number;
+  held: number;
+  booked: number;
+  minPrice: number;
+  maxPrice: number;
+}
+
+export interface SeatSummaryResponse {
+  eventId: number | string;
+  totalSeats: number;
+  availableSeats: number;
+  heldSeats: number;
+  bookedSeats: number;
+  tiers: TierSummary[];
+}
+
+export interface DiscountItem {
+  id: number | string;
+  eventId: number | string;
+  code: string;
+  discountPercent: number;
+  maxUses: number;
+  usedCount: number;
+  active: boolean;
+  createdAt?: string;
+}
+
+export interface CreateDiscountRequest {
+  code: string;
+  discountPercent: number;
+  maxUses?: number;
+}
+
+export interface AnnouncementItem {
+  id: number | string;
+  eventId: number | string;
+  title: string;
+  message: string;
+  targetSection: string;
+  createdAt?: string;
+}
+
+export interface CreateAnnouncementRequest {
+  title: string;
+  message: string;
+  targetSection?: string;
 }
 
 export interface SeatItem {
@@ -154,11 +270,15 @@ export interface BookingItem {
   attendeeName?: string;
   attendeeEmail?: string;
   status: BookingStatus;
+  originalAmount: number;
+  discountCode?: string;
+  discountAmount: number;
   totalAmount: number;
   currency?: string;
   expiresAt?: string;
   confirmedAt?: string;
   seats: BookedSeatItem[];
+  announcements?: AnnouncementItem[];
 }
 
 export interface HoldSeatsRequest {

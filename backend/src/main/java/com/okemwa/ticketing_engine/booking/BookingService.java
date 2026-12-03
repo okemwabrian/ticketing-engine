@@ -1,9 +1,14 @@
 package com.okemwa.ticketing_engine.booking;
 
+import com.okemwa.ticketing_engine.announcement.EventAnnouncementRepository;
+import com.okemwa.ticketing_engine.announcement.dto.AnnouncementResponse;
 import com.okemwa.ticketing_engine.booking.dto.BookingResponse;
 import com.okemwa.ticketing_engine.booking.dto.HoldSeatsRequest;
 import com.okemwa.ticketing_engine.common.exception.ResourceNotFoundException;
 import com.okemwa.ticketing_engine.common.exception.SeatConflictException;
+import com.okemwa.ticketing_engine.config.CacheConfig;
+import com.okemwa.ticketing_engine.discount.EventDiscount;
+import com.okemwa.ticketing_engine.discount.EventDiscountRepository;
 import com.okemwa.ticketing_engine.event.Event;
 import com.okemwa.ticketing_engine.event.EventRepository;
 import com.okemwa.ticketing_engine.event.EventStatus;
@@ -13,11 +18,13 @@ import com.okemwa.ticketing_engine.seat.SeatRepository;
 import com.okemwa.ticketing_engine.seat.SeatStatus;
 import com.okemwa.ticketing_engine.user.User;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,22 +39,29 @@ public class BookingService {
     private final SeatRepository seatRepository;
     private final SeatLockService seatLockService;
     private final BookingEventPublisher bookingEventPublisher;
+    private final EventDiscountRepository discountRepository;
+    private final EventAnnouncementRepository announcementRepository;
 
     public BookingService(
             BookingRepository bookingRepository,
             EventRepository eventRepository,
             SeatRepository seatRepository,
             SeatLockService seatLockService,
-            BookingEventPublisher bookingEventPublisher
+            BookingEventPublisher bookingEventPublisher,
+            EventDiscountRepository discountRepository,
+            EventAnnouncementRepository announcementRepository
     ) {
         this.bookingRepository = bookingRepository;
         this.eventRepository = eventRepository;
         this.seatRepository = seatRepository;
         this.seatLockService = seatLockService;
         this.bookingEventPublisher = bookingEventPublisher;
+        this.discountRepository = discountRepository;
+        this.announcementRepository = announcementRepository;
     }
 
     @Transactional
+    @CacheEvict(value = CacheConfig.EVENT_DETAILS_CACHE, key = "#request.eventId()")
     public BookingResponse holdSeats(HoldSeatsRequest request, String idempotencyKey, User currentUser) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new IllegalArgumentException("Idempotency-Key header is required");
@@ -114,6 +128,8 @@ public class BookingService {
             totalAmount = totalAmount.add(seat.getPrice());
         }
 
+        booking.setOriginalAmount(totalAmount);
+        booking.setDiscountAmount(BigDecimal.ZERO);
         booking.setTotalAmount(totalAmount);
         seatRepository.flush();
         Booking savedBooking = bookingRepository.saveAndFlush(booking);
@@ -121,6 +137,7 @@ public class BookingService {
     }
 
     @Transactional(noRollbackFor = SeatConflictException.class)
+    @CacheEvict(value = CacheConfig.EVENT_DETAILS_CACHE, allEntries = true)
     public BookingResponse confirmBooking(Long bookingId, User currentUser) {
         Booking booking = bookingRepository.findWithDetailsById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + bookingId));
@@ -170,6 +187,7 @@ public class BookingService {
     }
 
     @Transactional
+    @CacheEvict(value = CacheConfig.EVENT_DETAILS_CACHE, allEntries = true)
     public void releaseHold(Long bookingId, User currentUser) {
         Booking booking = bookingRepository.findWithDetailsById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + bookingId));
@@ -212,6 +230,63 @@ public class BookingService {
         return bookingRepository.findByUserIdOrderByCreatedAtDesc(currentUser.getId()).stream()
                 .map(BookingResponse::from)
                 .toList();
+    }
+
+    @Transactional
+    public BookingResponse applyDiscount(Long bookingId, String rawCode, User currentUser) {
+        Booking booking = bookingRepository.findWithDetailsById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + bookingId));
+        if (!booking.getUser().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("You do not own this booking");
+        }
+        if (booking.getStatus() != BookingStatus.PENDING) {
+            throw new IllegalArgumentException("Discounts can only be applied to PENDING holds");
+        }
+        if (rawCode == null || rawCode.isBlank()) {
+            throw new IllegalArgumentException("Discount code is required");
+        }
+
+        String code = rawCode.trim().toUpperCase(Locale.ROOT);
+        EventDiscount discount = discountRepository
+                .findByEventIdAndCodeIgnoreCaseAndActiveTrue(booking.getEvent().getId(), code)
+                .orElseThrow(() -> new ResourceNotFoundException("Invalid or inactive discount code: " + code));
+
+        int maxUses = discount.getMaxUses() != null ? discount.getMaxUses() : Integer.MAX_VALUE;
+        int usedCount = discount.getUsedCount() != null ? discount.getUsedCount() : 0;
+        if (usedCount >= maxUses) {
+            throw new IllegalArgumentException("Discount code " + code + " has reached its usage limit");
+        }
+
+        BigDecimal original = booking.getOriginalAmount() != null ? booking.getOriginalAmount() : booking.getTotalAmount();
+        BigDecimal discountAmount = original
+                .multiply(BigDecimal.valueOf(discount.getDiscountPercent()))
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        BigDecimal finalAmount = original.subtract(discountAmount).max(BigDecimal.ZERO);
+
+        booking.setOriginalAmount(original);
+        booking.setDiscountCode(discount.getCode());
+        booking.setDiscountAmount(discountAmount);
+        booking.setTotalAmount(finalAmount);
+
+        discount.setUsedCount(usedCount + 1);
+        discountRepository.save(discount);
+
+        return BookingResponse.from(bookingRepository.saveAndFlush(booking));
+    }
+
+    @Transactional(readOnly = true)
+    public BookingResponse verifyByReferenceCode(String referenceCode) {
+        if (referenceCode == null || referenceCode.isBlank()) {
+            throw new IllegalArgumentException("referenceCode is required");
+        }
+        Booking booking = bookingRepository.findConfirmedByReferenceCode(referenceCode.trim())
+                .orElseThrow(() -> new ResourceNotFoundException("No verified ticket found for reference " + referenceCode));
+        List<AnnouncementResponse> announcements = announcementRepository
+                .findByEventIdOrderByCreatedAtDesc(booking.getEvent().getId())
+                .stream()
+                .map(AnnouncementResponse::from)
+                .toList();
+        return BookingResponse.from(booking, announcements);
     }
 
     @Transactional(readOnly = true)

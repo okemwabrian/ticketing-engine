@@ -1,24 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Clock, Loader2, QrCode, RefreshCw, Ticket, Trash2 } from 'lucide-react';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CheckCircle2, Clock, Loader2, Megaphone, QrCode, RefreshCw, Ticket, Trash2 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { AlertBanner } from '../components/AlertBanner';
 import { TicketReceiptModal } from '../components/TicketReceiptModal';
+import { useToast } from '../context/ToastContext';
 import { ApiError } from '../lib/axios';
 import { formatCountdown, formatCurrency, formatEventDate } from '../lib/formatters';
 import { bookingService } from '../services/bookingService';
-import type { BookingItem } from '../types/api';
+import { eventService } from '../services/eventService';
+import type { AnnouncementItem, BookingItem } from '../types/api';
 
 type BookingTab = 'CONFIRMED' | 'PENDING' | 'HISTORY';
 
 export function MyBookingsPage() {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<BookingTab>('CONFIRMED');
   const [selectedReceipt, setSelectedReceipt] = useState<BookingItem | null>(null);
   const [actionId, setActionId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const {
@@ -35,6 +35,31 @@ export function MyBookingsPage() {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  const confirmedEventIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const b of bookings) {
+      if (b.status === 'CONFIRMED' && b.eventId) {
+        ids.add(String(b.eventId));
+      }
+    }
+    return Array.from(ids);
+  }, [bookings]);
+
+  const announcementQueries = useQueries({
+    queries: confirmedEventIds.map((eventId) => ({
+      queryKey: ['announcements', eventId],
+      queryFn: () => eventService.getAnnouncements(eventId),
+    })),
+  });
+
+  const announcementsByEvent = useMemo(() => {
+    const map: Record<string, AnnouncementItem[]> = {};
+    confirmedEventIds.forEach((eid, idx) => {
+      map[eid] = announcementQueries[idx]?.data ?? [];
+    });
+    return map;
+  }, [confirmedEventIds, announcementQueries]);
 
   const counts = useMemo(() => {
     return bookings.reduce(
@@ -58,16 +83,22 @@ export function MyBookingsPage() {
 
   const handleConfirm = async (bookingId: number | string) => {
     setActionId(String(bookingId));
-    setError(null);
-    setNotice(null);
     try {
       const updated = await bookingService.confirmBooking(bookingId);
-      setNotice(`Booking #${updated.bookingId} confirmed! Reference ${updated.referenceCode}.`);
+      showToast({
+        variant: 'success',
+        title: 'Ticket Confirmed!',
+        message: `Reference ${updated.referenceCode} issued.`,
+      });
       setSelectedReceipt(updated);
       setActiveTab('CONFIRMED');
       await queryClient.invalidateQueries({ queryKey: ['myBookings'] });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to confirm booking.');
+      showToast({
+        variant: 'error',
+        title: 'Confirmation Failed',
+        message: err instanceof ApiError ? err.message : 'Failed to confirm booking.',
+      });
     } finally {
       setActionId(null);
     }
@@ -75,14 +106,20 @@ export function MyBookingsPage() {
 
   const handleRelease = async (bookingId: number | string) => {
     setActionId(String(bookingId));
-    setError(null);
-    setNotice(null);
     try {
       await bookingService.releaseHold(bookingId);
-      setNotice(`Hold #${bookingId} released.`);
+      showToast({
+        variant: 'info',
+        title: 'Hold Released',
+        message: `Hold #${bookingId} has been cancelled.`,
+      });
       await queryClient.invalidateQueries({ queryKey: ['myBookings'] });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Unable to release hold.');
+      showToast({
+        variant: 'error',
+        title: 'Release Failed',
+        message: err instanceof ApiError ? err.message : 'Unable to release hold.',
+      });
     } finally {
       setActionId(null);
     }
@@ -101,7 +138,7 @@ export function MyBookingsPage() {
         <div>
           <h1 className="text-2xl font-bold text-[#0F172A] sm:text-3xl">My Tickets &amp; Orders</h1>
           <p className="mt-1 text-sm text-[#475569]">
-            Access scannable QR tickets, download official receipts, or complete active seat holds.
+            Access scannable QR tickets, download official receipts, and view organizer updates.
           </p>
         </div>
 
@@ -116,7 +153,6 @@ export function MyBookingsPage() {
         </button>
       </div>
 
-      {/* Filterable Tabs */}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => setActiveTab('CONFIRMED')} className={tabClass('CONFIRMED')}>
           Confirmed Tickets ({counts.confirmed})
@@ -128,9 +164,6 @@ export function MyBookingsPage() {
           Expired / Cancelled ({counts.history})
         </button>
       </div>
-
-      {error ? <AlertBanner variant="error" title="Error" message={error} onDismiss={() => setError(null)} /> : null}
-      {notice ? <AlertBanner variant="success" title="Update" message={notice} onDismiss={() => setNotice(null)} /> : null}
 
       {isLoading ? (
         <div className="space-y-4">
@@ -159,7 +192,17 @@ export function MyBookingsPage() {
               ? Math.max(0, Math.floor((new Date(booking.expiresAt).getTime() - nowMs) / 1000))
               : 0;
             const isBusy = actionId === String(booking.bookingId);
-            const ticketCode = booking.ticketCode || `EVT-QR-${booking.bookingId}`;
+            const ref = booking.referenceCode || `EP-2026-${String(booking.bookingId).padStart(5, '0')}`;
+            const verifyUrl = `${window.location.origin}/verify/${encodeURIComponent(ref)}`;
+
+            // Filter announcements matching ALL, the user's seat sections, or seat numbers
+            const seatTiers = new Set(booking.seats.map((s) => (s.seatType || s.section || '').toUpperCase()));
+            const seatNumbers = new Set(booking.seats.map((s) => String(s.seatNumber).toUpperCase()));
+            const eventAnns = (booking.eventId ? announcementsByEvent[String(booking.eventId)] : []) ?? [];
+            const relevantAnns = eventAnns.filter((ann) => {
+              const target = (ann.targetSection || 'ALL').toUpperCase();
+              return target === 'ALL' || seatTiers.has(target) || seatNumbers.has(target);
+            });
 
             return (
               <div
@@ -169,9 +212,7 @@ export function MyBookingsPage() {
                 <div className="flex flex-col justify-between gap-6 p-6 md:flex-row md:items-center">
                   <div className="min-w-0 flex-1 space-y-3">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="font-mono text-xs text-[#94A3B8]">
-                        {booking.referenceCode || `BOOKING #${booking.bookingId}`}
-                      </span>
+                      <span className="font-mono text-xs text-[#94A3B8]">{ref}</span>
                       <span
                         className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold ${
                           isConfirmed
@@ -234,12 +275,10 @@ export function MyBookingsPage() {
                   {isConfirmed ? (
                     <div className="flex shrink-0 items-center gap-4 rounded-2xl border border-[#E2E8F0] bg-[#F6F8FC] p-3.5">
                       <div className="rounded-lg bg-white p-1.5 shadow-2xs">
-                        <QRCodeSVG value={ticketCode} size={64} level="M" fgColor="#0B1536" />
+                        <QRCodeSVG value={verifyUrl} size={64} level="M" fgColor="#0B1536" />
                       </div>
                       <div className="space-y-2">
-                        <p className="font-mono text-[11px] font-semibold text-[#475569]">
-                          {booking.referenceCode || `#${booking.bookingId}`}
-                        </p>
+                        <p className="font-mono text-[11px] font-semibold text-[#475569]">{ref}</p>
                         <button
                           type="button"
                           onClick={() => setSelectedReceipt(booking)}
@@ -277,6 +316,29 @@ export function MyBookingsPage() {
                     </div>
                   ) : null}
                 </div>
+
+                {/* Live Organizer Announcements for this Ticket */}
+                {isConfirmed && relevantAnns.length > 0 ? (
+                  <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-4">
+                    <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold text-[#1041F0] uppercase">
+                      <Megaphone className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      Organizer Announcements
+                    </p>
+                    <div className="mt-2 space-y-2">
+                      {relevantAnns.map((ann) => (
+                        <div key={ann.id} className="rounded-xl border border-[#E2E8F0] bg-white p-3 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-[#0F172A]">{ann.title}</span>
+                            <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1041F0]">
+                              {ann.targetSection}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[#475569]">{ann.message}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             );
           })}

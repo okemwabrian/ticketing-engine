@@ -2,6 +2,7 @@ import { apiClient, ApiError, createIdempotencyKey } from '../lib/axios';
 import { generateDeterministicReference, generateDeterministicTicketCode } from '../lib/formatters';
 import {
   normalizePage,
+  type AnnouncementItem,
   type BookingItem,
   type HoldSeatsRequest,
   type OrganizerCustomersSummary,
@@ -21,11 +22,15 @@ interface RawBookingResponse {
   attendeeName?: string;
   attendeeEmail?: string;
   status: BookingItem['status'];
+  originalAmount?: number;
+  discountCode?: string;
+  discountAmount?: number;
   totalAmount: number;
   currency?: string;
   expiresAt?: string;
   confirmedAt?: string;
   seats?: BookingItem['seats'];
+  announcements?: AnnouncementItem[];
 }
 
 function normalizeBooking(raw: RawBookingResponse): BookingItem {
@@ -35,6 +40,9 @@ function normalizeBooking(raw: RawBookingResponse): BookingItem {
   const ticketCode =
     raw.ticketCode ||
     (raw.status === 'CONFIRMED' ? generateDeterministicTicketCode(resolvedId, raw.eventId) : undefined);
+  const totalAmount = Number(raw.totalAmount ?? 0);
+  const originalAmount = raw.originalAmount !== undefined ? Number(raw.originalAmount) : totalAmount;
+  const discountAmount = Number(raw.discountAmount ?? 0);
 
   return {
     id: resolvedId,
@@ -49,11 +57,15 @@ function normalizeBooking(raw: RawBookingResponse): BookingItem {
     attendeeName: raw.attendeeName,
     attendeeEmail: raw.attendeeEmail,
     status: raw.status,
-    totalAmount: Number(raw.totalAmount ?? 0),
+    originalAmount,
+    discountCode: raw.discountCode,
+    discountAmount,
+    totalAmount,
     currency: raw.currency || 'KES',
     expiresAt: raw.expiresAt,
     confirmedAt: raw.confirmedAt,
     seats: Array.isArray(raw.seats) ? raw.seats : [],
+    announcements: Array.isArray(raw.announcements) ? raw.announcements : [],
   };
 }
 
@@ -64,6 +76,13 @@ export const bookingService = {
       headers: {
         'Idempotency-Key': key,
       },
+    });
+    return normalizeBooking(data);
+  },
+
+  async applyDiscount(bookingId: number | string, code: string): Promise<BookingItem> {
+    const { data } = await apiClient.post<RawBookingResponse>(`/bookings/${bookingId}/apply-discount`, {
+      code: code.trim().toUpperCase(),
     });
     return normalizeBooking(data);
   },
@@ -94,6 +113,11 @@ export const bookingService = {
     const { data } = await apiClient.get<RawBookingResponse>('/bookings/recover', {
       params: { email: email.trim(), referenceCode: referenceCode.trim() },
     });
+    return normalizeBooking(data);
+  },
+
+  async verifyBooking(referenceCode: string): Promise<BookingItem> {
+    const { data } = await apiClient.get<RawBookingResponse>(`/bookings/verify/${encodeURIComponent(referenceCode.trim())}`);
     return normalizeBooking(data);
   },
 

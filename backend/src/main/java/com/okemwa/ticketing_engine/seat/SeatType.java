@@ -1,7 +1,10 @@
 package com.okemwa.ticketing_engine.seat;
 
 public enum SeatType {
-    STANDARD,
+    VVIP,
     VIP,
-    EARLY_BIRD
+    STANDARD,
+    EARLY_BIRD,
+    AT_GATE,
+    REGULAR
 }

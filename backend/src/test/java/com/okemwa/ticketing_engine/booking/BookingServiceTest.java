@@ -7,8 +7,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.okemwa.ticketing_engine.announcement.EventAnnouncementRepository;
 import com.okemwa.ticketing_engine.booking.dto.HoldSeatsRequest;
 import com.okemwa.ticketing_engine.common.exception.SeatConflictException;
+import com.okemwa.ticketing_engine.discount.EventDiscountRepository;
 import com.okemwa.ticketing_engine.event.Event;
 import com.okemwa.ticketing_engine.event.EventRepository;
 import com.okemwa.ticketing_engine.event.EventStatus;
@@ -49,6 +51,12 @@ class BookingServiceTest {
     @Mock
     private BookingEventPublisher bookingEventPublisher;
 
+    @Mock
+    private EventDiscountRepository discountRepository;
+
+    @Mock
+    private EventAnnouncementRepository announcementRepository;
+
     private BookingService bookingService;
 
     @BeforeEach
@@ -58,7 +66,9 @@ class BookingServiceTest {
                 eventRepository,
                 seatRepository,
                 seatLockService,
-                bookingEventPublisher
+                bookingEventPublisher,
+                discountRepository,
+                announcementRepository
         );
     }
 

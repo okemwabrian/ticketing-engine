@@ -2,6 +2,7 @@ package com.okemwa.ticketing_engine.booking;
 
 import com.okemwa.ticketing_engine.booking.dto.BookingResponse;
 import com.okemwa.ticketing_engine.booking.dto.HoldSeatsRequest;
+import com.okemwa.ticketing_engine.discount.dto.ApplyDiscountRequest;
 import com.okemwa.ticketing_engine.user.User;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -58,6 +59,20 @@ public class BookingController {
     @GetMapping({"/me", "/my"})
     public ResponseEntity<List<BookingResponse>> getMyBookings(@AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(bookingService.getMyBookings(currentUser));
+    }
+
+    @PostMapping("/{bookingId}/apply-discount")
+    public ResponseEntity<BookingResponse> applyDiscount(
+            @PathVariable Long bookingId,
+            @Valid @RequestBody ApplyDiscountRequest request,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        return ResponseEntity.ok(bookingService.applyDiscount(bookingId, request.code(), currentUser));
+    }
+
+    @GetMapping("/verify/{referenceCode}")
+    public ResponseEntity<BookingResponse> verifyBooking(@PathVariable String referenceCode) {
+        return ResponseEntity.ok(bookingService.verifyByReferenceCode(referenceCode));
     }
 
     @GetMapping("/recover")
